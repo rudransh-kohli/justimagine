@@ -2,110 +2,101 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050508" />
-  <title>Three Worlds — 28 · XII</title>
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>For U — Three Worlds</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"
-    rel="stylesheet"
-  />
-
-  <link rel="stylesheet" href="./style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <canvas id="scene"></canvas>
+  <canvas id="gl-canvas"></canvas>
+  <canvas id="fw-canvas"></canvas>
+  <div id="veil"></div>
+  <div id="debug-error" role="alert"></div>
 
-  <header class="corner-mark">
-    <span class="mark-date">28 · XII</span>
-    <span class="mark-sep" aria-hidden="true">/</span>
-    <span class="world-name" id="world-label">01 GARDEN</span>
-    <span class="scene-clock" id="scene-clock">18:44</span>
+  <!-- Top-Left HUD -->
+  <header class="hud-top glass" aria-label="Scene Controls">
+    <div class="hud-row">
+      <span id="world-label" class="world-label">01 GARDEN</span>
+      <nav class="hud-worlds" aria-label="Worlds">
+        <button type="button" class="hud-btn is-active" data-world="0">01</button>
+        <button type="button" class="hud-btn" data-world="1">02</button>
+        <button type="button" class="hud-btn" data-world="2">03</button>
+      </nav>
+      <div class="hud-divider"></div>
+      <button type="button" id="btn-tour" class="hud-btn is-active" aria-pressed="true">TOUR</button>
+      <button type="button" id="btn-pause" class="hud-btn" aria-pressed="false">PAUSE</button>
+    </div>
+    <div class="tour-progress" aria-hidden="true">
+      <div id="tour-progress-fill" class="tour-progress-fill"></div>
+    </div>
   </header>
 
-  <div class="tap-hint is-visible" id="tap-hint">TAP ANYWHERE FOR AUDIO</div>
+  <!-- Audio Start Prompt -->
+  <button type="button" id="tap-hint" class="tap-hint glass is-visible">
+    click anywhere to start audio
+  </button>
 
-  <!-- Smoked Glass World Switcher HUD -->
-  <nav class="glass hud" aria-label="World controls">
-    <span class="led" id="hud-led" aria-hidden="true"></span>
-    <span class="tick" aria-hidden="true"></span>
-    <button class="hud-btn is-active" data-world="0" type="button" aria-label="Garden world">01</button>
-    <button class="hud-btn" data-world="1" type="button" aria-label="Fireworks world">02</button>
-    <button class="hud-btn" data-world="2" type="button" aria-label="Frozen lake world">03</button>
-    <span class="tick" aria-hidden="true"></span>
-    <button class="hud-btn is-active" id="btn-tour" type="button" aria-pressed="true">AUTO TOUR</button>
-  </nav>
-
-  <!-- Adaptive Smoked Glass Music Player -->
-  <aside class="glass player" id="player" aria-label="Music player">
+  <!-- Bottom-Left Audio Player -->
+  <aside id="player" class="player glass" aria-label="Audio Player">
     <div class="player-expanded">
-      <div class="player-head">
+      <div class="player-top">
+        <button type="button" id="btn-play-audio" class="icon-btn play-btn" aria-label="Play or pause audio">
+          <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+
         <div class="track-meta">
-          <div class="track-title" id="track-title">Love Story × Golden Brown</div>
-          <div class="track-artist" id="track-artist">INDILA × THE STRANGLERS · INSTRUMENTAL COVER</div>
+          <div class="marquee-clip"><span id="track-title" class="track-title">For U</span></div>
+          <div class="marquee-clip"><span id="track-artist" class="track-artist">Ambient Soundtrack</span></div>
         </div>
 
-        <div class="player-actions">
-          <button class="icon-btn" id="btn-play-audio" type="button" aria-label="Play or pause music">
-            <svg class="icon icon-play" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
-              <path d="M5 3.2L12.5 8L5 12.8V3.2Z" />
-            </svg>
-            <svg class="icon icon-pause" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-              <line x1="5.5" y1="3.5" x2="5.5" y2="12.5" />
-              <line x1="10.5" y1="3.5" x2="10.5" y2="12.5" />
-            </svg>
-          </button>
+        <canvas id="wave-canvas" class="wave-canvas" aria-hidden="true"></canvas>
 
-          <button class="icon-btn" id="btn-mute" type="button" aria-label="Mute or unmute music">
-            <svg class="icon icon-vol" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 6.2H5.6L9 3.4V12.6L5.6 9.8H3V6.2Z" />
-              <path d="M11.3 5.8C12 6.4 12.4 7.2 12.4 8C12.4 8.8 12 9.6 11.3 10.2" />
-            </svg>
-            <svg class="icon icon-muted" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 6.2H5.6L9 3.4V12.6L5.6 9.8H3V6.2Z" />
-              <line x1="11" y1="6" x2="14" y2="10" />
-              <line x1="14" y1="6" x2="11" y2="10" />
-            </svg>
-          </button>
+        <button type="button" id="btn-mute" class="icon-btn" aria-label="Mute or unmute audio">
+          <svg class="icon-vol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg class="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
 
-          <button class="icon-btn" id="btn-collapse" type="button" aria-label="Minimize player">
-            <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
-              <line x1="4" y1="8" x2="12" y2="8" />
-            </svg>
-          </button>
-        </div>
+        <button type="button" id="btn-collapse" class="icon-btn" aria-label="Collapse player">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
       </div>
 
-      <div class="wave-row">
-        <canvas id="wave-canvas" aria-hidden="true"></canvas>
-        <span class="time-readout" id="time-readout">0:00 / --:--</span>
-      </div>
-
-      <div
-        class="progress-hit"
-        id="progress-hit"
-        role="slider"
-        tabindex="0"
-        aria-label="Seek audio position"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow="0"
-      >
-        <div class="progress-track">
-          <div class="progress-fill" id="progress-fill"></div>
+      <div class="player-bottom">
+        <div id="progress-hit" class="progress-hit" role="slider" aria-label="Audio progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
         </div>
+        <span id="time-readout" class="time-readout">0:00 / --:--</span>
       </div>
     </div>
 
-    <button class="player-collapsed" id="btn-expand" type="button" aria-label="Expand music player">
-      <canvas id="mini-wave-canvas" aria-hidden="true"></canvas>
-    </button>
+    <div class="player-mini">
+      <canvas id="mini-wave-canvas" class="mini-wave-canvas" aria-hidden="true"></canvas>
+      <button type="button" id="btn-expand" class="icon-btn expand-btn" aria-label="Expand player">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="18 15 12 9 6 15"/>
+        </svg>
+      </button>
+    </div>
   </aside>
 
-  <audio id="bg-audio" src="song.mp3" preload="metadata" loop playsinline></audio>
+  <audio id="bg-audio" src="song.mp3" loop preload="metadata"></audio>
 
-  <script src="./script.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
