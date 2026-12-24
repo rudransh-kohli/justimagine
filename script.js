@@ -1588,8 +1588,8 @@
 
       return { scene, camera, uniforms, update, refreshForUTargets: () => {} };
     }
-    /* =====================================================================
-       WORLD 2: THE FIREWORKS (Wide Sky, 5-Burst Text, Zero Grey Trail, TASM2 Bridges)
+/* =====================================================================
+       WORLD 2: THE FIREWORKS (1-Point 5-Angle Fan, Organic TASM2 Web Bridges)
        ===================================================================== */
     function buildFireworksEngine() {
       const trailC = document.createElement('canvas');
@@ -1606,39 +1606,58 @@
       let horizonY = Math.round(H * 0.72);
       let bridgeTowerH = 150;
       let rockets = [];
+      let fanTraces = [];
       let sparks = [];
       let willows = [];
-      let textSparks = [];
+      let textStars = [];
+      let fallout = [];
       let textPts = [];
       let skyFlash = 0;
       let textWaveFired = [];
       let surroundFired = [];
 
+      // 5 fireworks from ONE ground point at exact angles 135, 120, 90, 60, 45 deg
       const TEXT_WAVE = [
-        { t: 0.44, xf: 0.16, yf: 0.28, isHero: false, color: '#ffdf9a' },
-        { t: 0.50, xf: 0.33, yf: 0.24, isHero: false, color: '#fff2cc' },
-        { t: 0.40, xf: 0.50, yf: 0.27, isHero: true,  color: '#ffe2a0' },
-        { t: 0.52, xf: 0.67, yf: 0.24, isHero: false, color: '#fff2cc' },
-        { t: 0.46, xf: 0.84, yf: 0.28, isHero: false, color: '#ffdf9a' }
+        { t: 0.42, deg: 135, xFrac: -0.35, yFrac: 0.30, isHero: false, color: '#ffe09b' },
+        { t: 0.38, deg: 120, xFrac: -0.175, yFrac: 0.24, isHero: false, color: '#fff3cf' },
+        { t: 0.34, deg: 90,  xFrac: 0.0,   yFrac: 0.21, isHero: true,  color: '#ffe29c' },
+        { t: 0.39, deg: 60,  xFrac: 0.175, yFrac: 0.24, isHero: false, color: '#fff3cf' },
+        { t: 0.43, deg: 45,  xFrac: 0.35,  yFrac: 0.30, isHero: false, color: '#ffe09b' }
       ];
 
       const SURROUND_WAVE = [
-        { t: 1.95, xf: 0.10, yf: 0.36, color: '#ff4f86', sec: '#ffd98c', kind: 'peony' },
-        { t: 2.15, xf: 0.90, yf: 0.35, color: '#4cb8ff', sec: '#dcf7ff', kind: 'chrysanthemum' },
-        { t: 2.48, xf: 0.24, yf: 0.17, color: '#48ff9c', sec: '#fff4ad', kind: 'peony' },
-        { t: 2.72, xf: 0.76, yf: 0.18, color: '#ffba44', sec: '#fff4cc', kind: 'willow' },
-        { t: 3.12, xf: 0.40, yf: 0.42, color: '#cb75ff', sec: '#82f6ff', kind: 'peony' },
-        { t: 3.40, xf: 0.61, yf: 0.41, color: '#ff7340', sec: '#ffe9a3', kind: 'chrysanthemum' },
-        { t: 6.90, xf: 0.18, yf: 0.27, color: '#ffcf7a', sec: '#fff8db', kind: 'willow' },
-        { t: 9.45, xf: 0.82, yf: 0.26, color: '#ff96a8', sec: '#fff2ce', kind: 'chrysanthemum' },
-        { t: 12.1, xf: 0.30, yf: 0.30, color: '#6ee2ff', sec: '#ffffff', kind: 'peony' }
+        { t: 2.35, xf: 0.10, yf: 0.35, color: '#ff4f86', sec: '#ffd98c', kind: 'peony' },
+        { t: 2.55, xf: 0.90, yf: 0.34, color: '#4cb8ff', sec: '#dcf7ff', kind: 'chrysanthemum' },
+        { t: 2.95, xf: 0.24, yf: 0.16, color: '#48ff9c', sec: '#fff4ad', kind: 'peony' },
+        { t: 3.18, xf: 0.76, yf: 0.17, color: '#ffba44', sec: '#fff4cc', kind: 'willow' },
+        { t: 3.70, xf: 0.38, yf: 0.41, color: '#cb75ff', sec: '#82f6ff', kind: 'peony' },
+        { t: 3.98, xf: 0.62, yf: 0.40, color: '#ff7340', sec: '#ffe9a3', kind: 'chrysanthemum' },
+        { t: 7.10, xf: 0.16, yf: 0.27, color: '#ffcf7a', sec: '#fff8db', kind: 'willow' },
+        { t: 9.80, xf: 0.84, yf: 0.26, color: '#ff96a8', sec: '#fff2ce', kind: 'chrysanthemum' },
+        { t: 12.6, xf: 0.28, yf: 0.30, color: '#6ee2ff', sec: '#ffffff', kind: 'peony' }
       ];
+
+      // Hand-drawn polyline glyph skeletons (normalized x:0..1, y:0..1 top-to-bottom)
+      const WEB_GLYPHS = {
+        'I': { w: 0.46, s: [[[0.50,0.02],[0.50,0.98]], [[0.18,0.04],[0.82,0.02]], [[0.16,0.96],[0.84,0.98]]] },
+        'L': { w: 0.74, s: [[[0.18,0.02],[0.20,0.96],[0.88,0.94]]] },
+        'O': { w: 0.88, s: [[[0.50,0.02],[0.22,0.14],[0.10,0.50],[0.22,0.86],[0.50,0.98],[0.78,0.86],[0.90,0.50],[0.78,0.14],[0.50,0.02]]] },
+        'V': { w: 0.86, s: [[[0.08,0.03],[0.48,0.97],[0.92,0.02]]] },
+        'E': { w: 0.74, s: [[[0.84,0.03],[0.18,0.03],[0.18,0.96],[0.86,0.95]], [[0.18,0.48],[0.72,0.46]]] },
+        'U': { w: 0.86, s: [[[0.14,0.02],[0.15,0.68],[0.30,0.92],[0.50,0.98],[0.72,0.90],[0.85,0.66],[0.86,0.03]]] },
+        'P': { w: 0.80, s: [[[0.18,0.98],[0.18,0.03],[0.64,0.03],[0.86,0.16],[0.84,0.38],[0.62,0.50],[0.18,0.50]]] },
+        'R': { w: 0.84, s: [[[0.18,0.98],[0.18,0.03],[0.64,0.03],[0.86,0.16],[0.82,0.38],[0.60,0.49],[0.18,0.50]], [[0.50,0.49],[0.88,0.97]]] },
+        'S': { w: 0.80, s: [[[0.82,0.14],[0.60,0.02],[0.28,0.06],[0.14,0.24],[0.24,0.42],[0.68,0.56],[0.86,0.74],[0.70,0.93],[0.34,0.97],[0.12,0.84]]] },
+        'H': { w: 0.84, s: [[[0.18,0.02],[0.18,0.98]], [[0.82,0.03],[0.82,0.97]], [[0.18,0.49],[0.82,0.47]]] },
+        'A': { w: 0.88, s: [[[0.08,0.98],[0.48,0.03],[0.92,0.97]], [[0.24,0.64],[0.76,0.62]]] },
+        ' ': { w: 0.34, s: [] }
+      };
 
       function resize() {
         if (!fwCanvas || !fwCtx) return;
         horizonY = Math.round(H * 0.72);
         const isNarrow = W / H < 0.78;
-        bridgeTowerH = Math.round(clamp(H * (isNarrow ? 0.20 : 0.22), isNarrow ? 118 : 138, 198));
+        bridgeTowerH = Math.round(clamp(H * (isNarrow ? 0.145 : 0.22), isNarrow ? 102 : 138, 198));
 
         fwCanvas.width = trailC.width = cityC.width = webGlowC.width = frameC.width = Math.max(1, Math.round(W * DPR));
         fwCanvas.height = trailC.height = cityC.height = webGlowC.height = frameC.height = Math.max(1, Math.round(H * DPR));
@@ -1657,169 +1676,194 @@
 
       function refreshText() {
         const isNarrow = W / H < 0.78;
-        const maxW = isNarrow ? W * 0.92 : Math.min(1080, W * 0.82);
-        const maxH = isNarrow ? 92 : 136;
+        const maxW = isNarrow ? W * 0.90 : Math.min(1040, W * 0.80);
+        const maxH = isNarrow ? 84 : 130;
         textPts = sampleScriptPoints('i wanna be urs', maxW, maxH, 3).pts;
       }
 
-      function weaveWebLetters(baseCtx, litCtx, text, xStart, xEnd, cableYAtX, deckY, seed) {
-        const spanW = Math.max(40, Math.round(xEnd - xStart));
-        const maxH = 148;
-        const maskC = document.createElement('canvas');
-        maskC.width = spanW;
-        maskC.height = maxH;
-        const mCtx = maskC.getContext('2d');
-
-        // Tall condensed serif uppercase matching the Brooklyn Bridge TASM2 shot
-        let fontPx = Math.round(clamp(maxH * 0.95, 76, 138));
-        mCtx.font = `700 ${fontPx}px Georgia, "Times New Roman", serif`;
-        let rawW = mCtx.measureText(text).width;
-        if (rawW <= 1) rawW = spanW;
-        const stretchX = clamp((spanW * 0.96) / rawW, 0.36, 1.35);
-
-        mCtx.save();
-        mCtx.translate(spanW * 0.5, maxH * 0.5);
-        mCtx.scale(stretchX, 1.18);
-        mCtx.fillStyle = '#ffffff';
-        mCtx.textAlign = 'center';
-        mCtx.textBaseline = 'middle';
-        mCtx.fillText(text, 0, 2);
-        mCtx.restore();
-
-        const img = mCtx.getImageData(0, 0, spanW, maxH).data;
-        const stepX = Math.max(2, Math.round(spanW / 120));
-        const stepY = 3;
+      // Authentic hand-slung, irregular, braided spider-web lettering suspended inside cables
+      function weaveOrganicWebText(baseCtx, litCtx, text, xStart, xEnd, cableYAtX, deckY, seed) {
         const rng = createRng(seed);
-        const edgePts = [];
-        const allPts = [];
+        const chars = text.split('');
+        const totalUnits = chars.reduce((acc, ch) => acc + ((WEB_GLYPHS[ch] && WEB_GLYPHS[ch].w) || 0.5) + 0.08, -0.08);
+        const spanW = Math.max(40, xEnd - xStart);
+        const unitPx = (spanW * 0.94) / Math.max(1, totalUnits);
 
-        // Find tight vertical bounds of rendered glyph pixels so letters fill cable-to-deck height
-        let minMaskY = maxH;
-        let maxMaskY = 0;
-        for (let y = 0; y < maxH; y += 2) {
-          for (let x = 0; x < spanW; x += 2) {
-            if (img[(y * spanW + x) * 4 + 3] > 115) {
-              if (y < minMaskY) minMaskY = y;
-              if (y > maxMaskY) maxMaskY = y;
-            }
+        // Precompute irregular organic placement per letter (varied height, tilt, baseline, stretch!)
+        let cursor = xStart + spanW * 0.03;
+        const letterNodes = [];
+        const allStrokePolys = [];
+
+        chars.forEach((ch) => {
+          const def = WEB_GLYPHS[ch] || WEB_GLYPHS[' '];
+          const lw = def.w * unitPx * (0.90 + rng() * 0.22);
+          const midX = cursor + lw * 0.5;
+          const topBound = cableYAtX(midX) + 7;
+          const availH = Math.max(30, deckY - topBound - 8);
+          const scaleH = availH * (0.78 + rng() * 0.20);
+          const baseShift = (rng() - 0.5) * availH * 0.14;
+          const tilt = (rng() - 0.5) * 0.13; // authentic slight hand-slung lean
+
+          const mapPt = (nx, ny) => {
+            const px = (nx - 0.5) * lw;
+            const py = (ny - 0.5) * scaleH;
+            const rx = px * Math.cos(tilt) - py * Math.sin(tilt);
+            const ry = px * Math.sin(tilt) + py * Math.cos(tilt);
+            const x = midX + rx + (rng() - 0.5) * 2.2;
+            const localTop = cableYAtX(x) + 6;
+            const localAvail = Math.max(24, deckY - localTop - 6);
+            const centerLineY = localTop + localAvail * 0.52 + baseShift;
+            // Subtle sagging toward bottom of cable span just like hung ropes
+            const y = clamp(centerLineY + ry + (rng() - 0.5) * 2.2, localTop + 1, deckY - 3);
+            return { x, y, nx, ny };
+          };
+
+          const charKnots = [];
+          def.s.forEach((poly) => {
+            const mapped = poly.map(([nx, ny]) => mapPt(nx, ny));
+            allStrokePolys.push(mapped);
+            mapped.forEach((p) => {
+              charKnots.push(p);
+              letterNodes.push(p);
+            });
+          });
+
+          // Store corner pairs for concave web-hammock gussets
+          if (ch === 'L' || ch === 'E' || ch === 'H' || ch === 'A' || ch === 'P' || ch === 'R' || ch === 'V') {
+            charKnots._isCornerChar = ch;
           }
-        }
-        const maskSpanY = Math.max(20, maxMaskY - minMaskY);
+          cursor += lw + unitPx * (0.04 + rng() * 0.10);
+        });
 
-        for (let y = minMaskY; y <= maxMaskY; y += stepY) {
-          const vNorm = (y - minMaskY) / maskSpanY; // 0 = top under main cable, 1 = bottom above deck
-          for (let x = 0; x < spanW; x += stepX) {
-            const a = img[(y * spanW + x) * 4 + 3];
-            if (a > 115) {
-              const worldX = xStart + x;
-              const topY = cableYAtX(worldX) + 5;
-              const botY = deckY - 6;
-              const wy = lerp(topY, botY, vNorm) + (rng() - 0.5) * 1.4;
-              const wx = worldX + (rng() - 0.5) * 1.4;
-
-              const leftA = x >= stepX ? img[(y * spanW + (x - stepX)) * 4 + 3] : 0;
-              const rightA = x + stepX < spanW ? img[(y * spanW + (x + stepX)) * 4 + 3] : 0;
-              const upA = y >= stepY ? img[((y - stepY) * spanW + x) * 4 + 3] : 0;
-              const dnA = y + stepY < maxH ? img[((y + stepY) * spanW + x) * 4 + 3] : 0;
-              const isEdge = leftA <= 115 || rightA <= 115 || upA <= 115 || dnA <= 115;
-
-              const pt = { x: wx, y: wy, isEdge, v: vNorm };
-              allPts.push(pt);
-              if (isEdge) edgePts.push(pt);
-            }
-          }
-        }
-
-        function drawSilkPass(ctx, strandCol, edgeCol, nodeCol, glowBoost) {
+        // Helper to draw braided multi-strand irregular silk ropes onto a target canvas context
+        function renderSilkLayer(ctx, shadowMode, strandRgba, heavyRgba, wispRgba, alphaScale) {
           ctx.save();
           ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
 
-          // Subtle silk guy-threads attaching letter tops to main cable & bottoms toward deck
-          ctx.strokeStyle = strandCol;
-          ctx.lineWidth = glowBoost ? 0.9 : 0.65;
+          // 1. Chaotic guy-lines anchoring letters up to the main suspension cable, sideways, & down to deck
+          ctx.strokeStyle = wispRgba;
+          ctx.lineWidth = shadowMode ? 1.5 : 0.72;
           ctx.beginPath();
-          for (let i = 0; i < edgePts.length; i += 6) {
-            const p = edgePts[i];
-            if (p.v < 0.12 && rng() < 0.55) {
+          for (let i = 0; i < letterNodes.length; i++) {
+            const p = letterNodes[i];
+            if (p.ny < 0.25 && rng() < 0.85) {
+              const tx = p.x + (rng() - 0.5) * 26;
+              const ty = cableYAtX(tx) + 1;
               ctx.moveTo(p.x, p.y);
-              ctx.lineTo(p.x + (rng() - 0.5) * 8, cableYAtX(p.x) + 1);
-            } else if (p.v > 0.88 && rng() < 0.42) {
+              ctx.quadraticCurveTo(lerp(p.x, tx, 0.5) + (rng() - 0.5) * 8, lerp(p.y, ty, 0.5) + 4, tx, ty);
+            }
+            if (p.ny > 0.72 && rng() < 0.72) {
+              const bx = p.x + (rng() - 0.5) * 24;
               ctx.moveTo(p.x, p.y);
-              ctx.lineTo(p.x + (rng() - 0.5) * 10, deckY - 1);
+              ctx.quadraticCurveTo(lerp(p.x, bx, 0.5) + (rng() - 0.5) * 7, lerp(p.y, deckY, 0.5), bx, deckY - 1);
             }
           }
-          ctx.stroke();
-
-          // Crisscrossing interior spider-web lattice (creates organic matted web look)
-          ctx.strokeStyle = strandCol;
-          ctx.lineWidth = glowBoost ? 0.85 : 0.68;
-          ctx.beginPath();
-          const maxLinks = Math.min(allPts.length, 1500);
-          for (let i = 0; i < maxLinks; i++) {
-            const p1 = allPts[Math.floor((i * allPts.length) / maxLinks)];
-            const probes = 3;
-            for (let k = 0; k < probes; k++) {
-              const p2 = allPts[Math.min(allPts.length - 1, Math.max(0, Math.floor(i * allPts.length / maxLinks) + Math.floor((rng() - 0.5) * 44)))];
-              const dx = p2.x - p1.x;
-              const dy = p2.y - p1.y;
-              const d2 = dx * dx + dy * dy;
-              if (d2 > 8 && d2 < 240) {
-                ctx.moveTo(p1.x, p1.y);
-                ctx.lineTo(p2.x, p2.y);
-              }
-            }
-          }
-          ctx.stroke();
-
-          // Crisp lacy double-contour silk outline wrapping each letter stroke
-          ctx.strokeStyle = edgeCol;
-          ctx.lineWidth = glowBoost ? 1.3 : 1.05;
-          ctx.beginPath();
-          for (let i = 0; i < edgePts.length; i++) {
-            const p1 = edgePts[i];
+          // Messy horizontal/diagonal drag strands linking adjacent letters unevenly
+          for (let i = 0; i < letterNodes.length; i++) {
+            const p1 = letterNodes[i];
             for (let k = 0; k < 2; k++) {
-              const j = i + 1 + Math.floor(rng() * 14);
-              if (j >= edgePts.length) continue;
-              const p2 = edgePts[j];
-              const dx = p2.x - p1.x;
-              const dy = p2.y - p1.y;
-              if (dx * dx + dy * dy < 120) {
+              const j = i + 1 + Math.floor(rng() * 5);
+              if (j >= letterNodes.length) continue;
+              const p2 = letterNodes[j];
+              const d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+              if (d > 10 && d < 58 && rng() < 0.55) {
                 ctx.moveTo(p1.x, p1.y);
-                ctx.lineTo(p2.x, p2.y);
+                ctx.quadraticCurveTo(
+                  (p1.x + p2.x) * 0.5 + (rng() - 0.5) * 10,
+                  (p1.y + p2.y) * 0.5 + (rng() - 0.5) * 12 + 3,
+                  p2.x, p2.y
+                );
               }
             }
           }
           ctx.stroke();
 
-          // Gossamer web knot highlights so letters gleam clearly against dark night sky
-          ctx.fillStyle = nodeCol;
-          for (let i = 0; i < allPts.length; i += 2) {
-            const p = allPts[i];
-            const r = p.isEdge ? 0.95 + rng() * 0.55 : 0.6 + rng() * 0.45;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          // 2. Main organic braided web ropes along each stroke polyline (non-uniform width & bow!)
+          allStrokePolys.forEach((poly) => {
+            for (let i = 0; i < poly.length - 1; i++) {
+              const a = poly[i];
+              const b = poly[i + 1];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const len = Math.max(4, Math.hypot(dx, dy));
+              const nx = -dy / len;
+              const ny = dx / len;
+              const segBundles = shadowMode ? 3 : 8;
+              const ropeHalfThick = clamp(unitPx * 0.085, 2.2, 5.4) * (0.76 + rng() * 0.56);
+
+              for (let s = 0; s < segBundles; s++) {
+                const spreadA = (rng() - 0.5) * ropeHalfThick * 1.4;
+                const spreadB = (rng() - 0.5) * ropeHalfThick * 1.4;
+                // Middle flares slightly wider like tangled woven strands between anchor knots
+                const bowMid = (rng() - 0.5) * ropeHalfThick * 2.9;
+                const mX = (a.x + b.x) * 0.5 + nx * bowMid;
+                const mY = (a.y + b.y) * 0.5 + ny * bowMid;
+
+                ctx.strokeStyle = s < 3 ? heavyRgba : strandRgba;
+                ctx.lineWidth = (shadowMode ? 2.8 : 0.75 + rng() * (s < 3 ? 1.55 : 0.85)) * alphaScale;
+                ctx.beginPath();
+                ctx.moveTo(a.x + nx * spreadA, a.y + ny * spreadA);
+                ctx.quadraticCurveTo(mX, mY, b.x + nx * spreadB, b.y + ny * spreadB);
+                ctx.stroke();
+              }
+
+              // Criss-crossing wrapped diagonal web webbing inside each rope body
+              if (!shadowMode) {
+                const wraps = Math.max(4, Math.round(len / 5.5));
+                ctx.strokeStyle = wispRgba;
+                ctx.lineWidth = 0.65 * alphaScale;
+                ctx.beginPath();
+                for (let w = 0; w < wraps; w++) {
+                  const t1 = w / wraps;
+                  const t2 = Math.min(1, t1 + 0.18 + rng() * 0.18);
+                  const side1 = (w % 2 === 0 ? 1 : -1) * ropeHalfThick * (0.75 + rng() * 0.85);
+                  const side2 = -side1 * (0.7 + rng() * 0.9);
+                  ctx.moveTo(lerp(a.x, b.x, t1) + nx * side1, lerp(a.y, b.y, t1) + ny * side1);
+                  ctx.lineTo(lerp(a.x, b.x, t2) + nx * side2, lerp(a.y, b.y, t2) + ny * side2);
+                }
+                ctx.stroke();
+              }
+            }
+
+            // Concave spider-web hammock gussets at corners/junctions!
+            if (!shadowMode && poly.length >= 3) {
+              ctx.strokeStyle = strandRgba;
+              ctx.lineWidth = 0.7 * alphaScale;
+              for (let i = 1; i < poly.length - 1; i++) {
+                const prev = poly[i - 1], cur = poly[i], next = poly[i + 1];
+                for (let g = 1; g <= 3; g++) {
+                  const f = g * 0.16;
+                  const p1x = lerp(cur.x, prev.x, f), p1y = lerp(cur.y, prev.y, f);
+                  const p2x = lerp(cur.x, next.x, f), p2y = lerp(cur.y, next.y, f);
+                  ctx.beginPath();
+                  ctx.moveTo(p1x, p1y);
+                  ctx.quadraticCurveTo(cur.x + (rng() - 0.5) * 4, cur.y + (rng() - 0.5) * 4, p2x, p2y);
+                  ctx.stroke();
+                }
+              }
+            }
+          });
+
+          // 3. Thick messy irregular matted knots at corners where silk bunches up
+          ctx.fillStyle = heavyRgba;
+          letterNodes.forEach((p) => {
+            if (!shadowMode) {
+              const knotR = 1.4 + rng() * 2.1;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, knotR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
           ctx.restore();
         }
 
-        // Base ambient moonlight-silver silk baked into city layer
-        drawSilkPass(
-          baseCtx,
-          'rgba(218, 224, 232, 0.36)',
-          'rgba(236, 240, 246, 0.62)',
-          'rgba(245, 246, 250, 0.52)',
-          false
-        );
-
-        // Warm champagne-lit pass blended dynamically over fireworks sky flashes
-        drawSilkPass(
-          litCtx,
-          'rgba(255, 222, 168, 0.55)',
-          'rgba(255, 236, 198, 0.85)',
-          'rgba(255, 248, 224, 0.80)',
-          true
-        );
+        // Subtle dark matted backing shadow so woven strands pop authentically against night sky
+        renderSilkLayer(baseCtx, true, 'rgba(8,10,16,0.45)', 'rgba(8,10,16,0.52)', 'rgba(8,10,16,0.22)', 1.0);
+        // Base weathered matte off-white/silver spider silk
+        renderSilkLayer(baseCtx, false, 'rgba(202,208,214,0.52)', 'rgba(228,230,234,0.74)', 'rgba(186,194,204,0.34)', 1.0);
+        // Dynamic warm fireworks-lit silk pass
+        renderSilkLayer(litCtx, false, 'rgba(255,222,168,0.55)', 'rgba(255,240,204,0.86)', 'rgba(255,212,148,0.38)', 1.05);
       }
 
       function bakeCityAndBridges() {
@@ -1830,19 +1874,19 @@
         const isNarrow = W / H < 0.78;
         const deckY = horizonY - 26;
 
-        // 1. Distant city skyline concentrated in the center gap & low silhouette behind spans
-        const midL = isNarrow ? W * 0.32 : W * 0.34;
-        const midR = isNarrow ? W * 0.68 : W * 0.66;
+        // 1. Distant city skyline
+        const midL = isNarrow ? W * 0.31 : W * 0.33;
+        const midR = isNarrow ? W * 0.69 : W * 0.67;
         for (let x = -10; x < W + 20; x += 16 + rng() * 14) {
           const inCenter = x > midL && x < midR;
           const bw = 13 + rng() * 22;
           const centerPeak = inCenter ? 1 - Math.abs((x - W * 0.5) / (W * 0.22)) : 0;
           const bh = inCenter
-            ? 24 + Math.max(0, centerPeak) * (44 + rng() * 42) + (rng() < 0.14 ? 26 : 0)
-            : 12 + rng() * 26;
+            ? 24 + Math.max(0, centerPeak) * (42 + rng() * 42) + (rng() < 0.14 ? 26 : 0)
+            : 12 + rng() * 24;
           c.fillStyle = inCenter ? '#050811' : '#060a14';
           c.fillRect(x, horizonY - bh, bw, bh + 2);
-          if (inCenter && rng() < 0.32) {
+          if (inCenter && rng() < 0.30) {
             c.fillRect(x + bw * 0.22, horizonY - bh - 12, bw * 0.56, 12);
             c.fillRect(x + bw * 0.46, horizonY - bh - 24, 2, 14);
           }
@@ -1857,8 +1901,6 @@
             }
           }
         }
-
-        // Shoreline lights glittering along horizon
         for (let x = 0; x < W; x += 3 + rng() * 4) {
           c.fillStyle = rng() < 0.75
             ? `rgba(255, 200, 112, ${0.46 + rng() * 0.46})`
@@ -1866,21 +1908,19 @@
           c.fillRect(x, horizonY - 2 - rng() * 2.5, 2.0, 1.8);
         }
 
-        // 2. Gothic Twin-Arch Brooklyn-Style Suspension Bridges with Woven Spider-Web Text
+        // 2. Gothic Twin-Arch Suspension Bridges with Authentic Hand-Slung Webs
         function drawBridge(tx, sideDir, outerEdge, innerEnd, labelText, seed) {
           const topY = horizonY - bridgeTowerH;
-          const tw = isNarrow ? 26 : 38;
+          const tw = isNarrow ? 24 : 38;
           const saddleX = tx;
           const saddleY = topY + 12;
 
-          // Smooth parabolic main suspension cable curve along outer span
           const cableY = (x) => {
             const dist = Math.abs(x - saddleX);
             const maxSpan = Math.max(80, Math.abs(outerEdge - saddleX));
             const u = clamp(dist / maxSpan, 0, 1);
             return lerp(saddleY, deckY - 18, Math.pow(u, 1.55));
           };
-
           const innerCableY = (x) => {
             const dist = Math.abs(x - saddleX);
             const maxSpan = Math.max(40, Math.abs(innerEnd - saddleX));
@@ -1888,32 +1928,14 @@
             return lerp(saddleY, deckY - 4, Math.pow(u, 1.35));
           };
 
-          const webLeft = sideDir < 0 ? Math.max(6, W * 0.02) : tx + tw * 0.65 + (isNarrow ? 6 : 12);
-          const webRight = sideDir < 0 ? tx - tw * 0.65 - (isNarrow ? 6 : 12) : Math.min(W - 6, W * 0.98);
-
-          // Vertical suspender cables behind/around the web lettering
-          c.strokeStyle = 'rgba(190, 206, 226, 0.28)';
-          c.lineWidth = 0.75;
+          const webLeft = sideDir < 0 ? Math.max(4, W * 0.015) : tx + tw * 0.65 + (isNarrow ? 4 : 10);
+          const webRight = sideDir < 0 ? tx - tw * 0.65 - (isNarrow ? 4 : 10) : Math.min(W - 4, W * 0.985);
+          const minOut = Math.min(outerEdge, tx), maxOut = Math.max(outerEdge, tx);
+          const minIn = Math.min(innerEnd, tx), maxIn = Math.max(innerEnd, tx);
           const suspStep = isNarrow ? 5 : 6;
-          c.beginPath();
-          const minOut = Math.min(outerEdge, tx);
-          const maxOut = Math.max(outerEdge, tx);
-          for (let x = minOut; x <= maxOut; x += suspStep) {
-            if (Math.abs(x - tx) < tw * 0.45) continue;
-            c.moveTo(x, cableY(x));
-            c.lineTo(x, deckY);
-          }
-          const minIn = Math.min(innerEnd, tx);
-          const maxIn = Math.max(innerEnd, tx);
-          for (let x = minIn; x <= maxIn; x += suspStep + 1) {
-            if (Math.abs(x - tx) < tw * 0.45) continue;
-            c.moveTo(x, innerCableY(x));
-            c.lineTo(x, deckY);
-          }
-          c.stroke();
 
-          // Diagonal iconic Brooklyn Bridge stay cables fanning from tower saddle
-          c.strokeStyle = 'rgba(182, 198, 218, 0.16)';
+          // Back diagonal stay cables
+          c.strokeStyle = 'rgba(182, 198, 218, 0.14)';
           c.lineWidth = 0.65;
           c.beginPath();
           for (let k = 1; k <= 7; k++) {
@@ -1923,38 +1945,60 @@
           }
           c.stroke();
 
-          // Weave spider-web text inside the long cable-to-deck envelope!
-          weaveWebLetters(c, webGlowCtx, labelText, webLeft, webRight, cableY, deckY, seed);
+          // Back suspender cables
+          c.strokeStyle = 'rgba(186, 200, 218, 0.20)';
+          c.lineWidth = 0.65;
+          c.beginPath();
+          for (let x = minOut; x <= maxOut; x += suspStep) {
+            if (Math.abs(x - tx) < tw * 0.45) continue;
+            c.moveTo(x, cableY(x));
+            c.lineTo(x, deckY);
+          }
+          for (let x = minIn; x <= maxIn; x += suspStep + 1) {
+            if (Math.abs(x - tx) < tw * 0.45) continue;
+            c.moveTo(x, innerCableY(x));
+            c.lineTo(x, deckY);
+          }
+          c.stroke();
 
-          // Foreground pair of thick catenary main suspension cables
+          // Organic non-uniform braided spider-web lettering suspended between cables!
+          weaveOrganicWebText(c, webGlowCtx, labelText, webLeft, webRight, cableY, deckY, seed);
+
+          // Foreground suspender lines crossing subtly IN FRONT of the webs (Brooklyn Bridge depth!)
+          c.strokeStyle = 'rgba(20, 24, 34, 0.52)';
+          c.lineWidth = 0.72;
+          c.beginPath();
+          for (let x = minOut; x <= maxOut; x += suspStep * 2) {
+            if (Math.abs(x - tx) < tw * 0.45) continue;
+            c.moveTo(x, cableY(x));
+            c.lineTo(x, deckY);
+          }
+          c.stroke();
+
+          // Twin sweeping main suspension cables
           [0, 4.5].forEach((off, idx) => {
             c.strokeStyle = idx === 0 ? 'rgba(218, 226, 238, 0.78)' : 'rgba(162, 178, 200, 0.42)';
             c.lineWidth = idx === 0 ? 2.2 : 1.3;
             c.beginPath();
             for (let x = minOut; x <= maxOut; x += 6) {
               const y = cableY(x) + off;
-              if (x === minOut) c.moveTo(x, y);
-              else c.lineTo(x, y);
+              if (x === minOut) c.moveTo(x, y); else c.lineTo(x, y);
             }
             c.stroke();
-
             c.beginPath();
             for (let x = minIn; x <= maxIn; x += 6) {
               const y = innerCableY(x) + off * 0.8;
-              if (x === minIn) c.moveTo(x, y);
-              else c.lineTo(x, y);
+              if (x === minIn) c.moveTo(x, y); else c.lineTo(x, y);
             }
             c.stroke();
           });
 
-          // Horizontal steel bridge deck + glowing warm roadway lamps
-          const deckMin = Math.min(outerEdge, innerEnd);
-          const deckMax = Math.max(outerEdge, innerEnd);
+          // Horizontal bridge deck & warm roadway lamps
+          const deckMin = Math.min(outerEdge, innerEnd), deckMax = Math.max(outerEdge, innerEnd);
           c.fillStyle = '#070a12';
           c.fillRect(deckMin, deckY, deckMax - deckMin, 5.5);
           c.fillStyle = '#0b101d';
           c.fillRect(deckMin, deckY - 2, deckMax - deckMin, 2);
-
           for (let x = deckMin + 4; x < deckMax - 4; x += 8) {
             const lg = c.createRadialGradient(x, deckY + 1, 0, x, deckY + 1, 5.5);
             lg.addColorStop(0, 'rgba(255, 240, 202, 0.96)');
@@ -1966,27 +2010,19 @@
             c.fill();
           }
 
-          // Massive gothic double-arch stone Brooklyn Bridge tower
+          // Twin gothic pointed-arch masonry tower
           const pierW = tw * 0.24;
           const archTop = topY + bridgeTowerH * 0.14;
-          const archBot = deckY - 4;
-          const archH = Math.max(24, archBot - archTop);
-
+          const archH = Math.max(20, (deckY - 4) - archTop);
           c.fillStyle = '#0e131e';
-          // Outer vertical stone buttresses
           c.fillRect(tx - tw * 0.5, topY + 8, pierW, horizonY - topY - 8);
           c.fillRect(tx + tw * 0.5 - pierW, topY + 8, pierW, horizonY - topY - 8);
-          // Central vertical mullion pier between twin gothic arches
           c.fillRect(tx - pierW * 0.42, topY + 8, pierW * 0.84, horizonY - topY - 8);
-          // Solid lower masonry base beneath deck
           c.fillRect(tx - tw * 0.54, deckY - 2, tw * 1.08, horizonY - deckY + 4);
-          // Upper header beam above twin arches + stepped cornice crown
           c.fillRect(tx - tw * 0.52, topY + 6, tw * 1.04, bridgeTowerH * 0.14);
           c.fillRect(tx - tw * 0.58, topY + 2, tw * 1.16, 6);
           c.fillRect(tx - tw * 0.5, topY - 2, tw, 4);
 
-          // Gothic pointed arch shoulders framing the two sky cutouts
-          c.fillStyle = '#0e131e';
           [-1, 1].forEach((s) => {
             const cx = tx + s * tw * 0.21;
             const innerW = tw * 0.24;
@@ -1999,63 +2035,39 @@
             c.closePath();
             c.fill();
           });
-
-          // Subtle stone edge moonlight highlight
           c.strokeStyle = 'rgba(186, 202, 224, 0.24)';
           c.lineWidth = 1.0;
           c.strokeRect(tx - tw * 0.5, topY + 8, tw, deckY - topY - 10);
 
-          // Flagpole + tiny waving flag / red aircraft warning beacon atop tower
+          // Flagpole + waving flag + red beacon
           c.strokeStyle = 'rgba(185, 198, 214, 0.65)';
           c.lineWidth = 1.1;
-          c.beginPath();
-          c.moveTo(tx, topY - 2);
-          c.lineTo(tx, topY - 18);
-          c.stroke();
-
+          c.beginPath(); c.moveTo(tx, topY - 2); c.lineTo(tx, topY - 17); c.stroke();
           c.fillStyle = 'rgba(195, 58, 66, 0.85)';
           c.beginPath();
-          c.moveTo(tx, topY - 17);
-          c.lineTo(tx + 9, topY - 15);
-          c.lineTo(tx + 7, topY - 11);
-          c.lineTo(tx, topY - 12);
-          c.closePath();
-          c.fill();
-
+          c.moveTo(tx, topY - 16); c.lineTo(tx + 8, topY - 14); c.lineTo(tx + 6, topY - 10); c.lineTo(tx, topY - 11);
+          c.closePath(); c.fill();
           c.fillStyle = 'rgba(255, 76, 68, 0.96)';
-          c.beginPath();
-          c.arc(tx, topY - 18, 1.8, 0, Math.PI * 2);
-          c.fill();
+          c.beginPath(); c.arc(tx, topY - 17, 1.7, 0, Math.PI * 2); c.fill();
         }
 
-        const txL = isNarrow ? W * 0.435 : W * 0.375;
-        const txR = isNarrow ? W * 0.565 : W * 0.625;
+        const txL = isNarrow ? W * 0.44 : W * 0.375;
+        const txR = isNarrow ? W * 0.56 : W * 0.625;
         drawBridge(txL, -1, -10, isNarrow ? W * 0.50 : W * 0.485, 'I LOVE U', 4109);
         drawBridge(txR, 1, W + 10, isNarrow ? W * 0.50 : W * 0.515, 'PRISHA', 7312);
       }
 
       function reset() {
         rockets = [];
+        fanTraces = [];
         sparks = [];
         willows = [];
-        textSparks = [];
+        textStars = [];
+        fallout = [];
         skyFlash = 0;
         textWaveFired = TEXT_WAVE.map(() => false);
         surroundFired = SURROUND_WAVE.map(() => false);
         trailCtx.clearRect(0, 0, W, H);
-      }
-
-      function launchRocket(x, targetY, spec) {
-        const dist = Math.max(110, horizonY - targetY);
-        rockets.push({
-          x,
-          y: horizonY - 10,
-          vx: (Math.random() - 0.5) * 12,
-          vy: -Math.sqrt(2 * 168 * dist) * 0.98,
-          targetY,
-          spec,
-          trail: [{ x, y: horizonY - 10 }]
-        });
       }
 
       function pushTrail(p, maxLen) {
@@ -2063,112 +2075,161 @@
         if (p.trail.length > maxLen) p.trail.shift();
       }
 
-      function spawnTextSlice(cx, cy, waveIdx) {
-        const totalBursts = TEXT_WAVE.length;
-        const targetCap = IS_MOBILE ? 760 : 1200;
+      // Launch one of the 5 fanned shells from ONE ground point at exact angle (135, 120, 90, 60, 45 deg)
+      function launchAngleShell(spec, idx) {
+        const launchX = W * 0.5;
+        const launchY = horizonY - 8;
+        const isNarrow = W / H < 0.78;
+        const rad = (spec.deg * Math.PI) / 180;
+        const dxTarget = W * (isNarrow ? spec.xFrac * 1.18 : spec.xFrac);
+        const targetX = clamp(launchX + dxTarget, W * 0.06, W * 0.94);
+        const dxSigned = targetX - launchX;
+        const dxAbs = Math.abs(dxSigned);
+        const desiredY = H * (isNarrow ? spec.yFrac * 1.05 : spec.yFrac);
+        let dyUp = launchY - desiredY;
+
+        let flightTime = 1.28;
+        let gShell = 180;
+        let vx = 0;
+        let vy = 0;
+
+        if (spec.deg === 90) {
+          flightTime = 1.32;
+          gShell = (2 * dyUp) / (flightTime * flightTime);
+          vx = 0;
+          vy = -gShell * flightTime;
+        } else {
+          const tanAbs = Math.abs(Math.tan(rad));
+          // True ballistic equation with exact launch angle `spec.deg`
+          const maxDyUp = dxAbs * tanAbs - 34;
+          dyUp = Math.min(dyUp, Math.max(70, maxDyUp));
+          const drop = Math.max(34, dxAbs * tanAbs - dyUp);
+          gShell = clamp((2 * drop) / (1.26 * 1.26), 95, 310);
+          flightTime = Math.sqrt((2 * drop) / gShell);
+          const v0 = dxAbs / (flightTime * Math.abs(Math.cos(rad)));
+          vx = Math.cos(rad) * v0;
+          vy = -Math.sin(rad) * v0;
+        }
+
+        rockets.push({
+          x: launchX, y: launchY,
+          vx, vy, g: gShell,
+          age: 0, fuse: flightTime,
+          spec: { type: 'text', idx, ...spec },
+          trail: [{ x: launchX, y: launchY }]
+        });
+      }
+
+      function launchAccentRocket(x, targetY, spec) {
+        const dist = Math.max(110, horizonY - targetY);
+        rockets.push({
+          x, y: horizonY - 8,
+          vx: (Math.random() - 0.5) * 10,
+          vy: -Math.sqrt(2 * 168 * dist) * 0.98,
+          g: 168, age: 0, fuse: 9.0,
+          targetY,
+          spec: { type: 'accent', ...spec },
+          trail: [{ x, y: horizonY - 8 }]
+        });
+      }
+
+      // Ignite the slice of "i wanna be urs" directly inside each of the 5 burst flashes!
+      function igniteTextSlice(cx, cy, waveIdx, burstTime) {
+        const isNarrow = W / H < 0.78;
+        const textCenterY = clamp(H * (isNarrow ? 0.27 : 0.24), 84, Math.max(98, horizonY - bridgeTowerH - 58));
+        const burstTargetsX = TEXT_WAVE.map((tw) => W * 0.5 + W * (isNarrow ? tw.xFrac * 1.18 : tw.xFrac));
+
+        const targetCap = IS_MOBILE ? 780 : 1240;
         const step = textPts.length > targetCap ? Math.ceil(textPts.length / targetCap) : 1;
-        const textCenterY = clamp(H * 0.25, IS_MOBILE ? 92 : 86, Math.max(100, horizonY - bridgeTowerH - 58));
 
         for (let i = 0; i < textPts.length; i += step) {
           const pt = textPts[i];
           const tx = W * 0.5 + pt.x;
-          // Assign each text pixel geographically to the closest of the 5 bursting rockets
-          let bestIdx = 0;
-          let bestDist = Infinity;
-          for (let b = 0; b < totalBursts; b++) {
-            const d = Math.abs(tx - W * TEXT_WAVE[b].xf);
-            if (d < bestDist) { bestDist = d; bestIdx = b; }
+          let bestIdx = 0, bestD = Infinity;
+          for (let b = 0; b < burstTargetsX.length; b++) {
+            const d = Math.abs(tx - burstTargetsX[b]);
+            if (d < bestD) { bestD = d; bestIdx = b; }
           }
           if (bestIdx !== waveIdx) continue;
 
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 115 + Math.random() * 215;
-          textSparks.push({
-            x: cx,
-            y: cy,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 20,
-            tx,
-            ty: textCenterY + pt.y,
-            born: state.worldTime,
-            fallRate: 18 + Math.random() * 34,
+          // Subtle bloom outward from the burst cloud over ~0.35s (NO unnatural sideways magnet drag!)
+          const dFromCenter = Math.hypot(tx - cx, textCenterY + pt.y - cy);
+          const delay = 0.08 + clamp(dFromCenter / (W * 0.34), 0, 0.42) + Math.random() * 0.14;
+          textStars.push({
+            tx, ty: textCenterY + pt.y,
+            x: tx + (Math.random() - 0.5) * 4,
+            y: textCenterY + pt.y + (Math.random() - 0.5) * 4,
+            igniteAt: burstTime + delay,
             phase: Math.random() * Math.PI * 2,
-            color: Math.random() > 0.30 ? '#ffe19c' : '#ffffff',
-            size: 1.45 + Math.random() * 0.95,
-            trail: [{ x: cx, y: cy }]
+            driftVx: (Math.random() - 0.5) * 5.5,
+            fallSpeed: 10 + Math.random() * 20,
+            color: Math.random() > 0.28 ? '#ffe29c' : '#fff7e6',
+            size: 1.45 + Math.random() * 0.9,
+            shedTimer: 0.4 + Math.random() * 1.6
           });
         }
       }
 
       function triggerTextBurst(cx, cy, spec, waveIdx) {
         const isHero = !!spec.isHero;
-        skyFlash = Math.max(skyFlash, isHero ? 0.90 : 0.45);
+        skyFlash = Math.max(skyFlash, isHero ? 0.92 : 0.48);
 
-        // Wide spherical gold-white burst shell for each of the 5 fireworks
-        const ringCount = isHero ? (IS_MOBILE ? 120 : 180) : (IS_MOBILE ? 46 : 74);
-        const speedScale = isHero ? (IS_MOBILE ? 240 : 345) : (IS_MOBILE ? 145 : 210);
+        const ringCount = isHero ? (IS_MOBILE ? 120 : 175) : (IS_MOBILE ? 52 : 84);
+        const speedScale = isHero ? (IS_MOBILE ? 235 : 335) : (IS_MOBILE ? 140 : 210);
         for (let i = 0; i < ringCount; i++) {
           const phi = Math.acos(1 - 2 * ((i + 0.5) / ringCount));
           const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-          const spd = speedScale * (0.82 + Math.random() * 0.32);
+          const spd = speedScale * (0.80 + Math.random() * 0.34);
           sparks.push({
             x: cx, y: cy,
             vx: Math.sin(phi) * Math.cos(theta) * spd,
-            vy: Math.cos(phi) * spd * 0.86 - 16,
-            life: 0, maxLife: (isHero ? 2.5 : 1.8) + Math.random() * 0.75,
-            drag: 0.952, gravity: 52,
-            color: Math.random() > 0.28 ? spec.color : '#ffffff',
-            size: (isHero ? 2.0 : 1.65) + Math.random() * 1.0,
-            strobe: Math.random() < 0.38,
+            vy: Math.cos(phi) * spd * 0.86 - 14,
+            life: 0, maxLife: (isHero ? 2.4 : 1.75) + Math.random() * 0.72,
+            drag: 0.952, gravity: 50,
+            color: Math.random() > 0.26 ? spec.color : '#ffffff',
+            size: (isHero ? 2.0 : 1.65) + Math.random() * 0.95,
+            strobe: Math.random() < 0.40,
             trail: [{ x: cx, y: cy }]
           });
         }
 
         if (isHero) {
-          // Wide jewel-toned peony sub-bursts across the central sky
           const jewelColors = ['#46ff9a', '#4ea8ff', '#ff527a', '#ffb838', '#c870ff', '#48f5ff', '#ff6438', '#e6ff64', '#ff70c8'];
           for (let s = 0; s < 9; s++) {
             const ang = (s / 9) * Math.PI * 2 + 0.25;
-            const r = (IS_MOBILE ? 52 : 95) * (0.65 + Math.random() * 0.65);
+            const r = (IS_MOBILE ? 52 : 98) * (0.65 + Math.random() * 0.65);
             const sx = cx + Math.cos(ang) * r;
             const sy = cy + Math.sin(ang) * r * 0.74;
             const col = jewelColors[s];
-            const subN = IS_MOBILE ? 34 : 52;
+            const subN = IS_MOBILE ? 32 : 48;
             for (let k = 0; k < subN; k++) {
               const ka = (k / subN) * Math.PI * 2 + Math.random() * 0.12;
               const ks = (IS_MOBILE ? 64 : 96) + Math.random() * 88;
               sparks.push({
-                x: sx, y: sy,
-                vx: Math.cos(ka) * ks,
-                vy: Math.sin(ka) * ks,
-                life: -(0.06 + s * 0.03),
-                maxLife: 1.7 + Math.random() * 0.7,
-                drag: 0.935, gravity: 40,
-                color: col, size: 1.7 + Math.random() * 0.9, strobe: true,
-                trail: [{ x: sx, y: sy }]
+                x: sx, y: sy, vx: Math.cos(ka) * ks, vy: Math.sin(ka) * ks,
+                life: -(0.06 + s * 0.03), maxLife: 1.7 + Math.random() * 0.7,
+                drag: 0.935, gravity: 40, color: col, size: 1.7 + Math.random() * 0.9,
+                strobe: true, trail: [{ x: sx, y: sy }]
               });
             }
           }
 
-          // Expansive sweeping golden weeping willow
-          const wCount = IS_MOBILE ? 95 : 150;
-          const wideSpread = Math.min(W * 0.44, IS_MOBILE ? 260 : 460);
+          const wCount = IS_MOBILE ? 90 : 145;
+          const wideSpread = Math.min(W * 0.44, IS_MOBILE ? 250 : 455);
           for (let i = 0; i < wCount; i++) {
             const ang = Math.PI * 0.05 + (i / (wCount - 1)) * Math.PI * 0.90;
             willows.push({
               x: cx, y: cy,
               vx: Math.cos(ang) * wideSpread * (0.72 + Math.random() * 0.46),
-              vy: -Math.sin(ang) * (IS_MOBILE ? 130 : 210) * (0.70 + Math.random() * 0.40),
-              life: -0.22, maxLife: 6.2 + Math.random() * 2.6,
+              vy: -Math.sin(ang) * (IS_MOBILE ? 128 : 208) * (0.70 + Math.random() * 0.40),
+              life: -0.22, maxLife: 6.0 + Math.random() * 2.5,
               gravity: 56 + Math.random() * 18, drag: 0.955,
-              twinkle: Math.random() * 6.28,
-              trail: [{ x: cx, y: cy }]
+              twinkle: Math.random() * 6.28, trail: [{ x: cx, y: cy }]
             });
           }
         }
 
-        // Feed this firework's slice of cursive sparks into "i wanna be urs"
-        spawnTextSlice(cx, cy, waveIdx);
+        igniteTextSlice(cx, cy, waveIdx, state.worldTime);
       }
 
       function triggerAccentBurst(cx, cy, spec) {
@@ -2183,13 +2244,10 @@
             const a = (i / wn) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
             const spd = (IS_MOBILE ? 105 : 165) + Math.random() * 125;
             willows.push({
-              x: cx, y: cy,
-              vx: Math.cos(a) * spd,
-              vy: Math.sin(a) * spd * 0.85,
+              x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd * 0.85,
               life: 0, maxLife: 4.5 + Math.random() * 1.8,
               gravity: 52 + Math.random() * 16, drag: 0.954,
-              twinkle: Math.random() * 6.28,
-              trail: [{ x: cx, y: cy }]
+              twinkle: Math.random() * 6.28, trail: [{ x: cx, y: cy }]
             });
           }
           return;
@@ -2200,16 +2258,11 @@
           const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
           const spd = (kind === 'chrysanthemum' ? (IS_MOBILE ? 120 : 175) : (IS_MOBILE ? 95 : 145)) + Math.random() * 125;
           sparks.push({
-            x: cx, y: cy,
-            vx: Math.cos(a) * spd,
-            vy: Math.sin(a) * spd,
+            x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
             life: 0, maxLife: (kind === 'chrysanthemum' ? 2.5 : 2.1) + Math.random() * 0.75,
-            drag: kind === 'chrysanthemum' ? 0.958 : 0.948,
-            gravity: 46,
-            color: i % 3 === 0 ? col2 : col1,
-            size: 1.7 + Math.random() * 0.95,
-            strobe: Math.random() < 0.44,
-            trail: [{ x: cx, y: cy }]
+            drag: kind === 'chrysanthemum' ? 0.958 : 0.948, gravity: 46,
+            color: i % 3 === 0 ? col2 : col1, size: 1.7 + Math.random() * 0.95,
+            strobe: Math.random() < 0.44, trail: [{ x: cx, y: cy }]
           });
         }
         if (kind === 'chrysanthemum') {
@@ -2219,8 +2272,7 @@
             sparks.push({
               x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
               life: -0.05, maxLife: 1.5, drag: 0.935, gravity: 28,
-              color: col2, size: 1.55, strobe: true,
-              trail: [{ x: cx, y: cy }]
+              color: col2, size: 1.55, strobe: true, trail: [{ x: cx, y: cy }]
             });
           }
         }
@@ -2229,36 +2281,44 @@
       function draw(t, dt, visTime) {
         if (!fwCanvas || !fwCtx) return;
 
-        // 1. Launch 5 coordinated text-forming rockets fanned across the sky
         for (let i = 0; i < TEXT_WAVE.length; i++) {
-          const tw = TEXT_WAVE[i];
-          if (t > tw.t && !textWaveFired[i]) {
+          if (t > TEXT_WAVE[i].t && !textWaveFired[i]) {
             textWaveFired[i] = true;
-            launchRocket(W * tw.xf, H * tw.yf, { type: 'text', idx: i, isHero: tw.isHero, color: tw.color });
+            launchAngleShell(TEXT_WAVE[i], i);
           }
         }
-        // 2. Launch wide surrounding colorful bursts
         for (let i = 0; i < SURROUND_WAVE.length; i++) {
           const sw = SURROUND_WAVE[i];
           if (t > sw.t && !surroundFired[i]) {
             surroundFired[i] = true;
-            launchRocket(W * sw.xf, H * sw.yf, { type: 'accent', ...sw });
+            launchAccentRocket(W * sw.xf, H * sw.yf, sw);
           }
         }
 
-        // Advance simulation physics
         if (dt > 0) {
           for (let i = rockets.length - 1; i >= 0; i--) {
             const r = rockets[i];
+            r.age += dt;
             r.x += r.vx * dt;
             r.y += r.vy * dt;
-            r.vy += 168 * dt;
-            pushTrail(r, 15);
-            if (r.y <= r.targetY || r.vy >= -12) {
-              if (r.spec.type === 'text') triggerTextBurst(r.x, r.y, r.spec, r.spec.idx);
-              else triggerAccentBurst(r.x, r.y, r.spec);
+            r.vy += r.g * dt;
+            pushTrail(r, r.spec.type === 'text' ? 24 : 15);
+            const hit = r.spec.type === 'text' ? (r.age >= r.fuse) : (r.y <= r.targetY || r.vy >= -12);
+            if (hit) {
+              if (r.spec.type === 'text') {
+                // Keep clean fading golden arc showing all 5 rays originating from 1 point!
+                fanTraces.push({ pts: r.trail.slice(), life: 0, maxLife: 1.15 });
+                triggerTextBurst(r.x, r.y, r.spec, r.spec.idx);
+              } else {
+                triggerAccentBurst(r.x, r.y, r.spec);
+              }
               rockets.splice(i, 1);
             }
+          }
+
+          for (let i = fanTraces.length - 1; i >= 0; i--) {
+            fanTraces[i].life += dt;
+            if (fanTraces[i].life >= fanTraces[i].maxLife) fanTraces.splice(i, 1);
           }
 
           for (let i = sparks.length - 1; i >= 0; i--) {
@@ -2269,7 +2329,7 @@
             const damp = Math.pow(s.drag, dt * 60);
             s.vx *= damp; s.vy *= damp; s.vy += s.gravity * dt;
             s.x += s.vx * dt; s.y += s.vy * dt;
-            pushTrail(s, 8);
+            pushTrail(s, 9);
           }
 
           for (let i = willows.length - 1; i >= 0; i--) {
@@ -2282,14 +2342,38 @@
             w.x += w.vx * dt; w.y += w.vy * dt;
             pushTrail(w, 13);
           }
+
+          for (let i = fallout.length - 1; i >= 0; i--) {
+            const fo = fallout[i];
+            fo.life += dt;
+            if (fo.life >= fo.maxLife) { fallout.splice(i, 1); continue; }
+            fo.x += fo.vx * dt;
+            fo.y += fo.vy * dt;
+            fo.vy += 42 * dt;
+          }
         }
 
-        // Clear trail layer completely EVERY frame -> ZERO grey residue!
+        // Complete clean clear every frame -> ZERO grey residue!
         trailCtx.clearRect(0, 0, W, H);
         trailCtx.save();
         trailCtx.globalCompositeOperation = 'lighter';
         trailCtx.lineCap = 'round';
         trailCtx.lineJoin = 'round';
+
+        // Crisp fading fan-arc traces confirming the single launch origin & 45/60/90/120/135 spread
+        for (let i = 0; i < fanTraces.length; i++) {
+          const ft = fanTraces[i];
+          const u = 1 - ft.life / ft.maxLife;
+          trailCtx.strokeStyle = '#ffcf86';
+          trailCtx.lineWidth = 1.6 * u;
+          trailCtx.globalAlpha = u * u * 0.42;
+          trailCtx.beginPath();
+          for (let k = 0; k < ft.pts.length; k++) {
+            if (k === 0) trailCtx.moveTo(ft.pts[k].x, ft.pts[k].y);
+            else trailCtx.lineTo(ft.pts[k].x, ft.pts[k].y);
+          }
+          trailCtx.stroke();
+        }
 
         for (let i = 0; i < rockets.length; i++) {
           const r = rockets[i];
@@ -2298,7 +2382,7 @@
             const frac = k / tr.length;
             trailCtx.globalAlpha = frac * 0.96;
             trailCtx.strokeStyle = frac > 0.65 ? '#fff6dc' : '#ffc978';
-            trailCtx.lineWidth = (r.spec.isHero ? 2.6 : 2.1) * frac;
+            trailCtx.lineWidth = (r.spec.isHero ? 2.7 : 2.15) * frac;
             trailCtx.beginPath();
             trailCtx.moveTo(tr[k - 1].x, tr[k - 1].y);
             trailCtx.lineTo(tr[k].x, tr[k].y);
@@ -2403,62 +2487,73 @@
         f.globalAlpha = 1.0;
         f.drawImage(trailC, 0, 0, W, H);
 
-        // Text sparks streaming from all 5 bursts into "i wanna be urs"
-        const fallStart = 15.2;
-        for (let i = 0; i < textSparks.length; i++) {
-          const p = textSparks[i];
-          const age = t - p.born;
+        // Sparkling magnesium stars forming "i wanna be urs" natively in the burst clouds!
+        const driftStart = 12.8;
+        const fadeOutEnd = 17.8;
+        for (let i = 0; i < textStars.length; i++) {
+          const p = textStars[i];
+          const age = t - p.igniteAt;
+          if (age < 0) continue;
+
           if (dt > 0) {
-            const gAmt = smoothstep(0.60, 2.25, age);
-            const damp = Math.pow(0.925, dt * 60);
-            p.vx *= damp; p.vy *= damp;
-            p.x += p.vx * dt; p.y += p.vy * dt;
-            if (gAmt > 0 && t < fallStart) {
-              const pull = 1 - Math.exp(-dt * (1.3 + gAmt * 5.2));
-              p.x += (p.tx - p.x) * pull;
-              p.y += (p.ty - p.y) * pull;
-            } else if (t >= fallStart) {
-              p.y += p.fallRate * (t - fallStart) * dt * 1.4;
-              p.x += Math.sin(visTime * 1.8 + p.phase) * 10 * dt;
+            if (t >= driftStart) {
+              const dp = (t - driftStart) / (fadeOutEnd - driftStart);
+              p.x += (p.driftVx + Math.sin(visTime * 1.9 + p.phase) * 7.5) * dt;
+              p.y += p.fallSpeed * dp * dt * 1.6;
             }
-            pushTrail(p, gAmt > 0.85 ? 2 : 5);
+            p.shedTimer -= dt;
+            if (p.shedTimer <= 0 && t < fadeOutEnd - 1.2 && fallout.length < (IS_MOBILE ? 140 : 280)) {
+              p.shedTimer = 0.65 + Math.random() * 1.8;
+              fallout.push({
+                x: p.x, y: p.y,
+                vx: (Math.random() - 0.5) * 14,
+                vy: 14 + Math.random() * 20,
+                life: 0, maxLife: 0.75 + Math.random() * 0.85,
+                size: 0.85 + Math.random() * 0.65
+              });
+            }
           }
 
-          const fade = t >= fallStart ? clamp(1 - (t - fallStart) / 3.4, 0, 1) : 1;
-          const flick = 0.65 + 0.35 * Math.sin(visTime * 7.5 + p.phase);
-          const alpha = fade * flick * smoothstep(0.0, 0.28, age);
+          const ignite = smoothstep(0.0, 0.24, age);
+          const flashPop = 1 + 0.9 * (1 - smoothstep(0.0, 0.35, age));
+          const fade = t >= driftStart ? clamp(1 - (t - driftStart) / (fadeOutEnd - driftStart), 0, 1) : 1;
+          const flick = 0.62 + 0.38 * Math.sin(visTime * 9.5 + p.phase);
+          const alpha = ignite * fade * flick;
           if (alpha < 0.02) continue;
 
-          if (p.trail.length > 1 && age < 2.5) {
-            f.strokeStyle = p.color;
-            f.lineWidth = p.size * 0.85;
-            f.globalAlpha = alpha * 0.45;
-            f.beginPath();
-            f.moveTo(p.trail[0].x, p.trail[0].y);
-            for (let k = 1; k < p.trail.length; k++) f.lineTo(p.trail[k].x, p.trail[k].y);
-            f.stroke();
-          }
           f.fillStyle = p.color;
-          f.globalAlpha = alpha;
+          f.globalAlpha = clamp(alpha, 0, 1);
           f.beginPath();
-          f.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          f.arc(p.x, p.y, p.size * flashPop, 0, Math.PI * 2);
           f.fill();
           if (i % 3 === 0) {
-            f.globalAlpha = alpha * 0.22;
+            f.globalAlpha = clamp(alpha * 0.24, 0, 1);
             f.beginPath();
-            f.arc(p.x, p.y, p.size * 3.6, 0, Math.PI * 2);
+            f.arc(p.x, p.y, p.size * 3.8 * flashPop, 0, Math.PI * 2);
             f.fill();
           }
         }
+
+        // Tiny dying falling amber embers shedding from the script stars
+        for (let i = 0; i < fallout.length; i++) {
+          const fo = fallout[i];
+          const u = 1 - fo.life / fo.maxLife;
+          f.fillStyle = '#ffbe70';
+          f.globalAlpha = u * u * 0.75;
+          f.beginPath();
+          f.arc(fo.x, fo.y, fo.size * u, 0, Math.PI * 2);
+          f.fill();
+        }
+
         f.globalAlpha = 1;
         f.restore();
 
-        // City skyline, twin gothic bridges & woven web text (+ warm fireworks illumination)
+        // City skyline, gothic bridges & organic woven spider-web text
         const panX = state.lookX * 10;
         f.drawImage(cityC, panX, 0, W, H);
         f.save();
         f.globalCompositeOperation = 'lighter';
-        f.globalAlpha = 0.16 + skyFlash * 0.56;
+        f.globalAlpha = 0.14 + skyFlash * 0.56;
         f.drawImage(webGlowC, panX, 0, W, H);
         f.restore();
 
@@ -2494,867 +2589,986 @@
 
       return { resize, refreshText, reset, draw };
     }
-    /* =====================================================================
-       WORLD 3: THE FROZEN LAKE (3D Alpine Massif, Boreal Forest, 4 Flower Species)
+/* =====================================================================
+       WORLD 3: FROZEN LAKE -> UNDERWATER PHYSICS -> NIGHT GARDEN PROPOSAL
        ===================================================================== */
     function buildFrozenLakeWorld() {
-      const scene = new THREE.Scene();
+      const bgScene = new THREE.Scene();
+      const fgBoxScene = new THREE.Scene();
+      const ringFocusScene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(40, W / H, 0.08, 460);
+
+      // Post-process scenes/targets for real underwater refraction + true foreground-sharp bokeh DOF
+      const ppCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      let rtA = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W * 0.65)), Math.max(2, Math.round(H * 0.65)), {
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat
+      });
+      let rtB = new THREE.WebGLRenderTarget(Math.max(2, Math.round(W * 0.65)), Math.max(2, Math.round(H * 0.65)), {
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat
+      });
+
+      const ppMat = new THREE.ShaderMaterial({
+        depthTest: false, depthWrite: false,
+        uniforms: {
+          uTex: { value: rtA.texture },
+          uDir: { value: new THREE.Vector2(1, 0) },
+          uRes: { value: new THREE.Vector2(W, H) },
+          uBlur: { value: 0 },
+          uWaterWobble: { value: 0 },
+          uBreachFlash: { value: 0 },
+          uTime: { value: 0 },
+          uDim: { value: 0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+        `,
+        fragmentShader: `
+          uniform sampler2D uTex;
+          uniform vec2 uDir;
+          uniform vec2 uRes;
+          uniform float uBlur;
+          uniform float uWaterWobble;
+          uniform float uBreachFlash;
+          uniform float uTime;
+          uniform float uDim;
+          varying vec2 vUv;
+          void main() {
+            vec2 uv = vUv;
+            if (uWaterWobble > 0.001) {
+              uv.x += sin(uv.y * 26.0 + uTime * 3.1) * 0.0038 * uWaterWobble;
+              uv.y += cos(uv.x * 20.0 - uTime * 2.4) * 0.0032 * uWaterWobble;
+              uv = clamp(uv, vec2(0.001), vec2(0.999));
+            }
+            vec2 stepUv = (uDir / max(vec2(64.0), uRes)) * (uBlur * 11.5);
+            vec3 col;
+            if (uBlur < 0.005) {
+              col = texture2D(uTex, uv).rgb;
+            } else {
+              col = texture2D(uTex, uv).rgb * 0.19;
+              col += (texture2D(uTex, uv + stepUv * 1.0).rgb + texture2D(uTex, uv - stepUv * 1.0).rgb) * 0.16;
+              col += (texture2D(uTex, uv + stepUv * 2.1).rgb + texture2D(uTex, uv - stepUv * 2.1).rgb) * 0.12;
+              col += (texture2D(uTex, uv + stepUv * 3.3).rgb + texture2D(uTex, uv - stepUv * 3.3).rgb) * 0.08;
+              col += (texture2D(uTex, uv + stepUv * 4.6).rgb + texture2D(uTex, uv - stepUv * 4.6).rgb) * 0.045;
+            }
+            if (uBreachFlash > 0.001) {
+              col = mix(col, vec3(0.42, 0.78, 0.90), uBreachFlash * 0.45);
+            }
+            if (uDim > 0.001) {
+              float v = smoothstep(0.28, 1.02, length((vUv - vec2(0.5, 0.52)) * vec2(1.15, 1.05)));
+              col *= mix(1.0, 0.62, uDim * (0.42 + 0.58 * v));
+            }
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const ppScene = new THREE.Scene();
+      ppScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), ppMat));
+
+      // Create romantic bottom proposal caption directly from JS (zero HTML/CSS edits!)
+      let proposalEl = document.getElementById('proposal-caption-overlay');
+      if (!proposalEl) {
+        proposalEl = document.createElement('div');
+        proposalEl.id = 'proposal-caption-overlay';
+        proposalEl.textContent = 'will u be mine ?';
+        Object.assign(proposalEl.style, {
+          position: 'fixed',
+          left: '50%',
+          bottom: 'clamp(28px, 8vh, 72px)',
+          transform: 'translate(-50%, 14px)',
+          fontFamily: '"Cormorant Garamond", "Playfair Display", Georgia, serif',
+          fontStyle: 'italic',
+          fontWeight: '400',
+          fontSize: 'clamp(1.65rem, 4.4vw, 2.85rem)',
+          letterSpacing: '0.10em',
+          color: 'rgba(255, 246, 230, 0.96)',
+          textShadow: '0 2px 18px rgba(0, 0, 0, 0.78), 0 0 28px rgba(255, 214, 158, 0.42)',
+          pointerEvents: 'none',
+          zIndex: '45',
+          opacity: '0',
+          whiteSpace: 'nowrap',
+          transition: 'none'
+        });
+        document.body.appendChild(proposalEl);
+      }
+
       let risePos = 0;
+      const BOX_GROUND_Y = -7.0;
+      const BOX_Z = -1.8;
       const uniforms = {
         uTime: { value: 0 },
         uLocalTime: { value: 0 },
         uLift: { value: 0 },
         uRise: { value: 0 },
-        uDpr: { value: DPR }
+        uDpr: { value: DPR },
+        uWaterFade: { value: 1.0 },
+        uGardenMix: { value: 0.0 },
+        uBoxGlow: { value: 0.0 },
+        uTransitionWave: { value: 0.0 }
       };
 
-      /* 1. Arctic Night Sky + Multi-Ribbon Aurora Borealis */
+      const lakeGroup = new THREE.Group();
+      const underwaterGroup = new THREE.Group();
+      const nightGardenGroup = new THREE.Group();
+      nightGardenGroup.visible = false;
+      bgScene.add(lakeGroup);
+      bgScene.add(underwaterGroup);
+      bgScene.add(nightGardenGroup);
+
+      /* ==================== PART A: ABOVE-ICE ARCTIC LAKE (0..5s) ==================== */
       const auroraMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: { uTime: uniforms.uTime },
-        vertexShader: `
-          varying vec3 vDir;
-          void main() {
-            vDir = normalize(position);
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
+        side: THREE.BackSide, depthWrite: false, transparent: true,
+        uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
         fragmentShader: `
-          uniform float uTime;
-          varying vec3 vDir;
-          float hash21(vec2 p) {
-            p = fract(p * vec2(127.1, 311.7));
-            p += dot(p, p + 34.5);
-            return fract(p.x * p.y);
+          uniform float uTime; uniform float uFade; varying vec3 vDir;
+          float hash21(vec2 p){ p=fract(p*vec2(127.1,311.7)); p+=dot(p,p+34.5); return fract(p.x*p.y); }
+          float ribbon(vec2 p,float f,float sp,float sh,float yB){
+            float w=sin(p.x*f+uTime*sp+sh)*0.078+sin(p.x*f*2.1-uTime*sp*0.65+sh*1.4)*0.032;
+            float dy=p.y-(yB+w);
+            return smoothstep(-0.022,0.032,dy)*exp(-max(0.0,dy)*4.2)*(0.5+0.5*sin(p.x*28.0+uTime*0.8+sin(p.x*7.5+sh)*2.6))*(0.64+0.36*sin(p.x*62.0-uTime*1.25));
           }
-          float ribbon(vec2 p, float freq, float speed, float shift, float yBase) {
-            float wave = sin(p.x * freq + uTime * speed + shift) * 0.078
-                       + sin(p.x * freq * 2.1 - uTime * speed * 0.65 + shift * 1.4) * 0.032;
-            float dy = p.y - (yBase + wave);
-            float band = smoothstep(-0.022, 0.032, dy) * exp(-max(0.0, dy) * 4.2);
-            float rays = 0.50 + 0.50 * sin(p.x * 28.0 + uTime * 0.8 + sin(p.x * 7.5 + shift) * 2.6);
-            rays *= 0.64 + 0.36 * sin(p.x * 62.0 - uTime * 1.25);
-            return band * rays;
-          }
-          void main() {
-            vec3 d = normalize(vDir);
-            float h = clamp(d.y, 0.0, 1.0);
-            vec3 sky = mix(vec3(0.055, 0.132, 0.22), vec3(0.008, 0.022, 0.058), smoothstep(0.0, 0.68, h));
-            vec2 suv = vec2(atan(d.x, d.z + 0.00001) * 48.0, asin(clamp(d.y, -1.0, 1.0)) * 56.0);
-            float sr = hash21(floor(suv));
-            if (sr > 0.966 && h > 0.06) {
-              float tw = 0.55 + 0.45 * sin(uTime * 2.4 + sr * 55.0);
-              sky += vec3(0.88, 0.96, 1.0) * (1.0 - smoothstep(0.0, 0.22, length(fract(suv) - 0.5))) * tw;
-            }
-            vec2 ap = vec2(atan(d.x, -d.z + 0.00001), h);
-            float r1 = ribbon(ap, 2.3, 0.24, 0.2, 0.18);
-            float r2 = ribbon(ap, 3.2, -0.18, 2.1, 0.27);
-            float r3 = ribbon(ap, 1.7, 0.14, 4.3, 0.22);
-            vec3 aur = vec3(0.14, 0.95, 0.64) * r1 * 0.78
-                     + vec3(0.18, 0.78, 0.96) * r2 * 0.58
-                     + mix(vec3(0.14, 0.92, 0.66), vec3(0.58, 0.30, 0.92), smoothstep(0.24, 0.58, h)) * r3 * 0.68;
-            aur *= smoothstep(0.04, 0.15, h) * (1.0 - smoothstep(0.70, 0.92, h));
-            gl_FragColor = vec4(sky + aur, 1.0);
+          void main(){
+            vec3 d=normalize(vDir); float h=clamp(d.y,0.0,1.0);
+            vec3 sky=mix(vec3(0.055,0.132,0.22),vec3(0.008,0.022,0.058),smoothstep(0.0,0.68,h));
+            vec2 suv=vec2(atan(d.x,d.z+0.00001)*48.0,asin(clamp(d.y,-1.0,1.0))*56.0);
+            float sr=hash21(floor(suv));
+            if(sr>0.966 && h>0.06){ sky+=vec3(0.88,0.96,1.0)*(1.0-smoothstep(0.0,0.22,length(fract(suv)-0.5)))*(0.55+0.45*sin(uTime*2.4+sr*55.0)); }
+            vec2 ap=vec2(atan(d.x,-d.z+0.00001),h);
+            vec3 aur=vec3(0.14,0.95,0.64)*ribbon(ap,2.3,0.24,0.2,0.18)*0.78
+                    +vec3(0.18,0.78,0.96)*ribbon(ap,3.2,-0.18,2.1,0.27)*0.58
+                    +mix(vec3(0.14,0.92,0.66),vec3(0.58,0.30,0.92),smoothstep(0.24,0.58,h))*ribbon(ap,1.7,0.14,4.3,0.22)*0.68;
+            aur*=smoothstep(0.04,0.15,h)*(1.0-smoothstep(0.70,0.92,h));
+            gl_FragColor=vec4(sky+aur, uFade);
           }
         `
       });
-      scene.add(new THREE.Mesh(new THREE.SphereGeometry(320, 48, 32), auroraMat));
+      lakeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(320, 48, 32), auroraMat));
 
-      /* 2. FR REALISTIC Glacial Frozen Lake (Exact Reflected Aurora + Subsurface Cracks + Bubbles + Cabin Glow) */
-      const deepCrackTex = makeIceCracksTexture(true);
-      deepCrackTex.repeat.set(12, 12);
-      const surfCrackTex = makeIceCracksTexture(false);
-      surfCrackTex.repeat.set(8, 8);
-
+      // Frozen Lake with real open meltwater portal at (0, 0, 1.8) + Gerstner animated ripples!
+      const deepCrackTex = makeIceCracksTexture(true); deepCrackTex.repeat.set(12, 12);
+      const surfCrackTex = makeIceCracksTexture(false); surfCrackTex.repeat.set(8, 8);
       const iceMat = new THREE.ShaderMaterial({
-        uniforms: {
-          uDeepCrack: { value: deepCrackTex },
-          uSurfCrack: { value: surfCrackTex },
-          uTime: uniforms.uTime
-        },
+        transparent: true, side: THREE.DoubleSide,
+        uniforms: { uDeepCrack: { value: deepCrackTex }, uSurfCrack: { value: surfCrackTex }, uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
         vertexShader: `
-          varying vec3 vW;
-          varying vec3 vV;
-          void main() {
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            vW = wp.xyz;
-            vV = normalize(cameraPosition - wp.xyz);
-            gl_Position = projectionMatrix * viewMatrix * wp;
+          varying vec3 vW; varying vec3 vV;
+          void main(){
+            vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; vV=normalize(cameraPosition-wp.xyz);
+            gl_Position=projectionMatrix*viewMatrix*wp;
           }
         `,
         fragmentShader: `
-          uniform sampler2D uDeepCrack;
-          uniform sampler2D uSurfCrack;
-          uniform float uTime;
-          varying vec3 vW;
-          varying vec3 vV;
-
-          float hash(vec2 p) {
-            p = fract(p * vec2(127.1, 311.7));
-            p += dot(p, p + 41.2);
-            return fract(p.x * p.y);
-          }
-          float noise(vec2 p) {
-            vec2 i = floor(p);
-            vec2 f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-          }
-          float ribbon(vec2 p, float freq, float speed, float shift, float yBase) {
-            float wave = sin(p.x * freq + uTime * speed + shift) * 0.078
-                       + sin(p.x * freq * 2.1 - uTime * speed * 0.65 + shift * 1.4) * 0.032;
-            float dy = p.y - (yBase + wave);
-            float band = smoothstep(-0.022, 0.032, dy) * exp(-max(0.0, dy) * 4.2);
-            float rays = 0.52 + 0.48 * sin(p.x * 20.0 + uTime * 0.8 + sin(p.x * 6.0 + shift) * 2.2);
-            return band * rays;
-          }
-          float bubbles(vec2 p) {
-            vec2 cell = floor(p);
-            vec2 lc = fract(p) - 0.5;
-            float r = hash(cell);
-            if (r < 0.70) return 0.0;
-            vec2 off = vec2(hash(cell + 3.1) - 0.5, hash(cell + 7.7) - 0.5) * 0.46;
-            return 1.0 - smoothstep(0.02, 0.085 + r * 0.065, length(lc - off));
-          }
-
-          void main() {
-            vec3 V = normalize(vV);
-            vec2 pOffset = V.xz / (abs(V.y) + 0.24);
-            vec2 wuv = vW.xz * 0.044;
-
-            vec4 deepCk = texture2D(uDeepCrack, wuv * 0.82 - pOffset * 0.082);
-            vec4 midCk = texture2D(uDeepCrack, wuv * 1.15 - pOffset * 0.045 + vec2(0.31, 0.17));
-            vec4 surfCk = texture2D(uSurfCrack, wuv * 1.48);
-
-            // Multi-depth columnar trapped methane bubbles
-            float bub = bubbles(vW.xz * 1.5 - pOffset * 0.18) * 0.55
-                      + bubbles(vW.xz * 2.2 - pOffset * 0.36 + 7.3) * 0.42
-                      + bubbles(vW.xz * 3.1 - pOffset * 0.58 + 19.1) * 0.28;
-
-            float frostNoise = noise(vW.xz * 0.13) * 0.65 + noise(vW.xz * 0.42) * 0.35;
+          uniform sampler2D uDeepCrack; uniform sampler2D uSurfCrack; uniform float uTime; uniform float uFade;
+          varying vec3 vW; varying vec3 vV;
+          float hash(vec2 p){ p=fract(p*vec2(127.1,311.7)); p+=dot(p,p+41.2); return fract(p.x*p.y); }
+          float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+          float bubbles(vec2 p){ vec2 c=floor(p),lc=fract(p)-0.5; float r=hash(c); if(r<0.70) return 0.0; return 1.0-smoothstep(0.02,0.085+r*0.065,length(lc-vec2(hash(c+3.1)-0.5,hash(c+7.7)-0.5)*0.46)); }
+          void main(){
+            vec3 V=normalize(vV);
+            // Open meltwater pool in front of the lotus so we plunge straight into liquid water!
+            float holeD = length((vW.xz - vec2(0.0, 1.85)) * vec2(0.92, 1.15));
+            float waterMask = 1.0 - smoothstep(1.35, 2.25, holeD);
+            vec2 pOff = V.xz/(abs(V.y)+0.24);
+            vec2 wuv = vW.xz*0.044;
+            vec4 deepCk = texture2D(uDeepCrack, wuv*0.82 - pOff*0.082);
+            vec4 surfCk = texture2D(uSurfCrack, wuv*1.48);
+            float bub = bubbles(vW.xz*1.5-pOff*0.18)*0.55 + bubbles(vW.xz*2.3-pOff*0.36+7.3)*0.42;
             float dist = length(vW.xz);
-            float snowBank = smoothstep(0.60, 0.86, frostNoise) * (0.10 + 0.44 * smoothstep(26.0, 96.0, dist));
-            float shoreIce = smoothstep(82.0, 114.0, -vW.z) * 0.55;
-
-            float microBump = (noise(vW.xz * 1.05) - 0.5) * 0.055;
-            vec3 R = normalize(vec3(-V.x + microBump, max(0.03, abs(V.y)), -V.z + microBump));
-            vec2 ap = vec2(atan(R.x, -R.z + 0.00001), clamp(R.y, 0.0, 1.0));
-            vec3 aurRefl = vec3(0.025, 0.068, 0.125)
-                         + vec3(0.14, 0.90, 0.60) * ribbon(ap, 2.3, 0.24, 0.2, 0.16) * 0.42
-                         + vec3(0.18, 0.72, 0.92) * ribbon(ap, 3.2, -0.18, 2.1, 0.25) * 0.34
-                         + vec3(0.46, 0.30, 0.84) * ribbon(ap, 1.7, 0.14, 4.3, 0.20) * 0.30;
-
-            float fresnel = pow(max(0.0001, 1.0 - max(0.0, V.y)), 3.0);
-            vec3 abyss = mix(vec3(0.008, 0.026, 0.056), vec3(0.028, 0.072, 0.128), clamp(dist / 100.0, 0.0, 1.0));
-
-            vec3 col = abyss
-                     + vec3(0.16, 0.46, 0.70) * (deepCk.a * 0.65 + midCk.a * 0.38)
-                     + vec3(0.68, 0.86, 0.96) * bub * 0.34;
-            col = mix(col, aurRefl, fresnel * 0.72);
-            col += vec3(0.84, 0.95, 1.0) * surfCk.a * (1.0 - smoothstep(26.0, 108.0, dist) * 0.72) * 0.88;
-            col = mix(col, vec3(0.46, 0.62, 0.76), clamp(snowBank + shoreIce, 0.0, 0.82));
-
-            // Long shimmering amber trail reflecting straight from the distant cabin (~50 km lake perspective)
-            float gx = (vW.x + 3.0) / (1.55 + (-vW.z) * 0.032);
-            float cabinRefl = exp(-(gx * gx)) * (1.0 - smoothstep(-32.0, -6.0, vW.z)) * smoothstep(-118.0, -90.0, vW.z);
-            col += vec3(1.0, 0.72, 0.38) * cabinRefl * (0.34 + 0.16 * sin(vW.z * 0.85 + uTime * 1.4));
-
-            // Subtle moonlight-aqua pool beneath the hero bloom
-            col += vec3(0.46, 0.80, 1.0) * exp(-dot(vW.xz, vW.xz) * 0.16) * 0.28;
-
-            // Smooth arctic mist near the far forested shoreline
-            float fog = smoothstep(66.0, 175.0, dist);
-            col = mix(col, vec3(0.052, 0.112, 0.195), fog * 0.82);
-            gl_FragColor = vec4(col, 1.0);
+            float fres = pow(max(0.0001, 1.0 - max(0.0, abs(V.y))), 3.0);
+            vec3 col = mix(vec3(0.008,0.026,0.056),vec3(0.028,0.072,0.128),clamp(dist/100.0,0.0,1.0))
+                     + vec3(0.16,0.46,0.70)*deepCk.a*0.65 + vec3(0.68,0.86,0.96)*bub*0.34;
+            float aurB = 0.5+0.5*sin(-V.x*4.5+uTime*0.26);
+            vec3 aurRefl = mix(vec3(0.06,0.34,0.32),vec3(0.12,0.22,0.38),aurB);
+            col = mix(col, aurRefl, fres*0.72);
+            col += vec3(0.84,0.95,1.0)*surfCk.a*(1.0-smoothstep(26.0,108.0,dist)*0.72)*0.88;
+            float snow = smoothstep(0.60,0.86,noise(vW.xz*0.13)*0.65+noise(vW.xz*0.42)*0.35)*(0.10+0.44*smoothstep(26.0,96.0,dist));
+            col = mix(col, vec3(0.46,0.62,0.76), clamp(snow,0.0,0.82));
+            float gx=(vW.x+3.0)/(1.55+(-vW.z)*0.032);
+            col += vec3(1.0,0.72,0.38)*exp(-(gx*gx))*(1.0-smoothstep(-32.0,-6.0,vW.z))*smoothstep(-118.0,-90.0,vW.z)*(0.34+0.16*sin(vW.z*0.85+uTime*1.4));
+            col += vec3(0.46,0.80,1.0)*exp(-dot(vW.xz,vW.xz)*0.16)*0.28;
+            col = mix(col, vec3(0.052,0.112,0.195), smoothstep(66.0,175.0,dist)*0.82);
+            // Smooth frosted ice rim framing the open rippling meltwater hole
+            float rim = smoothstep(1.30, 1.55, holeD) * (1.0 - smoothstep(1.75, 2.25, holeD));
+            col = mix(col, vec3(0.76,0.90,0.98), rim * 0.52);
+            float alpha = mix(1.0, 0.0, waterMask) * uFade;
+            if (alpha < 0.02) discard;
+            gl_FragColor = vec4(col, alpha);
           }
         `
       });
       const lakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(380, 380), iceMat);
       lakeMesh.rotation.x = -Math.PI / 2;
-      scene.add(lakeMesh);
+      lakeGroup.add(lakeMesh);
 
-      /* 3. True 3D Sculpted Ridged fBm Alpine Mountain Ranges */
-      function hash2(x, y, seed) {
-        const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-        return s - Math.floor(s);
-      }
-      function valNoise(x, y, seed) {
-        const ix = Math.floor(x), iy = Math.floor(y);
-        const fx = x - ix, fy = y - iy;
+      // Liquid Rippling Water Surface Plane (Real Gerstner-style wave normals + Snell's window underside!)
+      const liquidGeo = new THREE.PlaneGeometry(14, 14, 48, 48);
+      liquidGeo.rotateX(-Math.PI / 2);
+      const liquidMat = new THREE.ShaderMaterial({
+        transparent: true, side: THREE.DoubleSide, depthWrite: false,
+        uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `
+          uniform float uTime; varying vec3 vW; varying vec3 vN;
+          float waveH(vec2 p){
+            float d = length(p - vec2(0.0, 1.85));
+            return sin(p.x*3.1 + uTime*2.1)*0.035 + cos(p.y*2.8 - uTime*1.85)*0.032 + sin(d*7.5 - uTime*3.6)*0.038*exp(-d*0.42);
+          }
+          void main(){
+            vec3 p = position + vec3(0.0, -0.02, 1.85);
+            float h = waveH(p.xz);
+            float hx = waveH(p.xz + vec2(0.08, 0.0));
+            float hz = waveH(p.xz + vec2(0.0, 0.08));
+            vN = normalize(vec3(h - hx, 0.08, h - hz));
+            p.y += h;
+            vec4 wp = modelMatrix * vec4(p, 1.0); vW = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime; uniform float uFade; varying vec3 vW; varying vec3 vN;
+          void main(){
+            float d = length(vW.xz - vec2(0.0, 1.85));
+            if (d > 5.8) discard;
+            vec3 V = normalize(cameraPosition - vW);
+            vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+            float fres = pow(max(0.0001, 1.0 - max(0.0, dot(N, V))), 2.6);
+            vec3 refl = mix(vec3(0.02,0.12,0.22), vec3(0.16,0.72,0.68), fres * 0.8 + 0.2 * sin(vW.x*1.5 + uTime*0.8));
+            vec3 underCol = vec3(0.12, 0.56, 0.72) * (0.65 + 0.35 * sin(d*6.0 - uTime*3.2));
+            // Looking up from underwater shows glowing Snell's window!
+            vec3 col = gl_FrontFacing ? mix(vec3(0.015,0.06,0.12), refl, 0.52 + fres*0.42) : mix(vec3(0.02,0.10,0.18), underCol, smoothstep(0.18, 0.85, max(0.0, dot(N, -V))));
+            float edge = 1.0 - smoothstep(4.2, 5.8, d);
+            gl_FragColor = vec4(col, (gl_FrontFacing ? (0.48 + fres*0.36) : 0.72) * edge * uFade);
+          }
+        `
+      });
+      bgScene.add(new THREE.Mesh(liquidGeo, liquidMat));
+
+      // 3D Sculpted Ridged fBm Alpine Mountains
+      function hash2(x, y, s) { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); }
+      function valNoise(x, y, s) {
+        const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
         const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-        return lerp(
-          lerp(hash2(ix, iy, seed), hash2(ix + 1, iy, seed), ux),
-          lerp(hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed), ux),
-          uy
-        );
+        return lerp(lerp(hash2(ix, iy, s), hash2(ix + 1, iy, s), ux), lerp(hash2(ix, iy + 1, s), hash2(ix + 1, iy + 1, s), ux), uy);
       }
-      function ridgedFbm(x, y, seed) {
+      function ridgedFbm(x, y, s) {
         let sum = 0, amp = 0.55, freq = 1.0;
         for (let o = 0; o < 4; o++) {
-          const n = 1.0 - Math.abs(valNoise(x * freq, y * freq, seed + o * 19.3) * 2.0 - 1.0);
-          sum += n * n * amp;
-          freq *= 2.12;
-          amp *= 0.48;
+          const n = 1.0 - Math.abs(valNoise(x * freq, y * freq, s + o * 19.3) * 2.0 - 1.0);
+          sum += n * n * amp; freq *= 2.12; amp *= 0.48;
         }
         return sum;
       }
-
       const mountainMat = new THREE.ShaderMaterial({
-        uniforms: { uTime: uniforms.uTime },
-        vertexShader: `
-          varying vec3 vW;
-          varying vec3 vN;
-          void main() {
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            vW = wp.xyz;
-            vN = normalize(mat3(modelMatrix) * normal);
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }
-        `,
+        transparent: true, uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `varying vec3 vW; varying vec3 vN; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*wp; }`,
         fragmentShader: `
-          uniform float uTime;
-          varying vec3 vW;
-          varying vec3 vN;
-          void main() {
-            vec3 N = normalize(vN);
-            float dist = length(vW.xz);
-            float h = clamp(vW.y / 68.0, 0.0, 1.0);
-            float slope = clamp(N.y, 0.0, 1.0);
-
-            // Real rock faces on steep ridges, deep snowpack on ledges & summits
-            float snowMask = smoothstep(0.32, 0.72, slope + h * 0.48 + sin(vW.x * 0.09 + vW.z * 0.07) * 0.08);
-            vec3 granite = vec3(0.055, 0.092, 0.148) * (0.75 + 0.25 * sin(vW.y * 0.65 + vW.x * 0.05));
-            vec3 snow = vec3(0.46, 0.62, 0.76);
-            vec3 base = mix(granite, snow, snowMask);
-
-            // Moonlight key + emerald aurora bounce light from high northern sky
-            vec3 moonDir = normalize(vec3(0.42, 0.56, 0.71));
-            float diff = 0.26 + 0.74 * max(0.0, dot(N, moonDir));
-            float aurLight = max(0.0, dot(N, normalize(vec3(-0.2, 0.85, 0.25)))) * (0.28 + 0.12 * sin(uTime * 0.45 + vW.x * 0.02));
-            vec3 col = base * diff + vec3(0.08, 0.46, 0.36) * aurLight * snowMask * 0.85;
-
-            // Smooth atmospheric depth haze pulling far peaks kilometers into distance
-            float fog = smoothstep(102.0, 235.0, dist);
-            col = mix(col, vec3(0.052, 0.118, 0.205), fog * 0.78);
-            gl_FragColor = vec4(col, 1.0);
+          uniform float uTime; uniform float uFade; varying vec3 vW; varying vec3 vN;
+          void main(){
+            vec3 N=normalize(vN); float dist=length(vW.xz); float h=clamp(vW.y/68.0,0.0,1.0);
+            float snowM=smoothstep(0.32,0.72,clamp(N.y,0.0,1.0)+h*0.48+sin(vW.x*0.09+vW.z*0.07)*0.08);
+            vec3 base=mix(vec3(0.055,0.092,0.148)*(0.75+0.25*sin(vW.y*0.65+vW.x*0.05)),vec3(0.46,0.62,0.76),snowM);
+            float diff=0.26+0.74*max(0.0,dot(N,normalize(vec3(0.42,0.56,0.71))));
+            float aurL=max(0.0,dot(N,normalize(vec3(-0.2,0.85,0.25))))*(0.28+0.12*sin(uTime*0.45+vW.x*0.02));
+            vec3 col=mix(base*diff+vec3(0.08,0.46,0.36)*aurL*snowM*0.85,vec3(0.052,0.118,0.205),smoothstep(102.0,235.0,dist)*0.78);
+            gl_FragColor=vec4(col,uFade);
           }
         `
       });
-
-      function buildSculptedRange(radiusZ, spanX, depthZ, maxH, valleyDip, seed) {
-        const sx = 128;
-        const sz = 14;
-        const pos = [];
-        const idx = [];
+      function buildRange(rZ, spX, dZ, maxH, vDip, seed) {
+        const sx = 120, sz = 12, pos = [], idx = [];
         for (let iz = 0; iz <= sz; iz++) {
-          const vz = iz / sz; // 0 = front lake edge, 1 = back ridge
+          const vz = iz / sz;
           for (let ix = 0; ix <= sx; ix++) {
-            const ux = ix / sx;
-            const worldX = (ux - 0.5) * spanX;
-            const curveBack = (worldX * worldX) * 0.0014;
-            const worldZ = radiusZ - vz * depthZ + curveBack;
-
-            // Dramatic twin mountain flanks framing the central valley behind the lodge
-            const ridgeEnv = Math.sin(vz * Math.PI);
-            const valley = 1.0 - valleyDip * Math.exp(-Math.pow((ux - 0.48) * 4.1, 2));
-            const peakNoise = ridgedFbm(ux * 6.8, vz * 2.4, seed);
-            const h = Math.max(-0.5, peakNoise * maxH * ridgeEnv * valley - (vz === 0 || vz === 1 ? 0.6 : 0));
-            pos.push(worldX, h, worldZ);
+            const ux = ix / sx, wx = (ux - 0.5) * spX;
+            const wz = rZ - vz * dZ + wx * wx * 0.0014;
+            const valley = 1.0 - vDip * Math.exp(-Math.pow((ux - 0.48) * 4.1, 2));
+            pos.push(wx, Math.max(-0.5, ridgedFbm(ux * 6.8, vz * 2.4, seed) * maxH * Math.sin(vz * Math.PI) * valley - (vz === 0 || vz === 1 ? 0.6 : 0)), wz);
           }
         }
-        const stride = sx + 1;
-        for (let iz = 0; iz < sz; iz++) {
-          for (let ix = 0; ix < sx; ix++) {
-            const a = iz * stride + ix;
-            const b = a + 1;
-            const c = a + stride;
-            const d = c + 1;
-            idx.push(a, c, b, b, c, d);
-          }
-        }
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setIndex(idx);
-        geo.computeVertexNormals();
-        return new THREE.Mesh(geo, mountainMat);
+        const st = sx + 1;
+        for (let iz = 0; iz < sz; iz++) for (let ix = 0; ix < sx; ix++) { const a = iz * st + ix; idx.push(a, a + st, a + 1, a + 1, a + st, a + st + 1); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+        return new THREE.Mesh(g, mountainMat);
       }
+      lakeGroup.add(buildRange(-162, 430, 56, 78, 0.42, 19));
+      lakeGroup.add(buildRange(-132, 360, 34, 42, 0.56, 47));
+      lakeGroup.add(buildRange(-106, 310, 22, 12, 0.72, 83));
 
-      scene.add(buildSculptedRange(-162, 430, 56, 78, 0.42, 19));  // Towering far glacial massif (~2 km behind cabin)
-      scene.add(buildSculptedRange(-132, 360, 34, 42, 0.56, 47));  // Mid-range alpine shoulders
-      scene.add(buildSculptedRange(-106, 310, 22, 12, 0.72, 83));  // Far shoreline forested hills meeting the ice
-
-      /* 4. Panoramic Snow-Laden Boreal Pine Forest Wrapping the Entire Lake Shoreline! */
-      function buildBorealPineGeo() {
-        const parts = [];
-        const trunk = new THREE.CylinderGeometry(0.11, 0.18, 1.35, 5);
-        trunk.translate(0, 0.65, 0);
-        const setTier = (g, tVal) => {
-          const cnt = g.attributes.position.count;
-          const b = new Float32Array(cnt * 4);
-          for (let i = 0; i < cnt; i++) b[i * 4 + 3] = tVal;
-          g.setAttribute('aBloom', new THREE.BufferAttribute(b, 4));
-          return g;
-        };
-        parts.push(setTier(trunk, -1.0));
-        [
-          { r: 1.52, h: 2.15, y: 2.05 },
-          { r: 1.24, h: 1.95, y: 3.15 },
-          { r: 0.96, h: 1.75, y: 4.18 },
-          { r: 0.68, h: 1.55, y: 5.05 },
-          { r: 0.42, h: 1.30, y: 5.82 }
-        ].forEach((tier, ti) => {
-          const cone = new THREE.ConeGeometry(tier.r, tier.h, 7);
-          cone.rotateY(ti * 0.52);
-          cone.translate(0, tier.y, 0);
-          parts.push(setTier(cone, ti / 4));
-        });
-        return mergeSimpleGeos(parts);
-      }
-
-      const pineGeo = buildBorealPineGeo();
-      const pineCount = IS_MOBILE ? 220 : 420;
-      const pineInst = new Float32Array(pineCount * 4); // x, yOffset, z, scale
+      // Panoramic Snow-Laden Boreal Pine Forest
+      const pineParts = [];
+      const setT = (g, tv) => { const b = new Float32Array(g.attributes.position.count * 4); for (let i = 0; i < g.attributes.position.count; i++) b[i * 4 + 3] = tv; g.setAttribute('aBloom', new THREE.BufferAttribute(b, 4)); return g; };
+      const trk = new THREE.CylinderGeometry(0.11, 0.18, 1.35, 5); trk.translate(0, 0.65, 0); pineParts.push(setT(trk, -1));
+      [[1.52,2.15,2.05],[1.24,1.95,3.15],[0.96,1.75,4.18],[0.68,1.55,5.05],[0.42,1.3,5.82]].forEach(([r, h, y], ti) => { const c = new THREE.ConeGeometry(r, h, 7); c.rotateY(ti * 0.52); c.translate(0, y, 0); pineParts.push(setT(c, ti / 4)); });
+      const pineGeo = mergeSimpleGeos(pineParts);
+      const pineCount = IS_MOBILE ? 200 : 380;
+      const pineInst = new Float32Array(pineCount * 4);
       const rngP = createRng(9042);
-
       for (let i = 0; i < pineCount; i++) {
-        const u = i / pineCount;
-        // Wide horseshoe amphitheater wrapping the far shoreline around left & right flanks
-        const angle = (u - 0.5) * Math.PI * 1.12 + (rngP() - 0.5) * 0.08;
-        const distBank = 104 + rngP() * 28;
-        let px = Math.sin(angle) * distBank * 1.22;
-        let pz = -Math.cos(angle) * distBank;
-        // Keep tiny clear opening directly in front of the distant cabin pier
-        if (Math.abs(px + 3.0) < 6.8 && pz > -114.5) {
-          pz -= 9.5 + rngP() * 8.0;
-        }
-        const hillLift = Math.max(0, (-pz - 106) * 0.14);
-        pineInst[i * 4 + 0] = px;
-        pineInst[i * 4 + 1] = hillLift;
-        pineInst[i * 4 + 2] = pz;
-        pineInst[i * 4 + 3] = 0.85 + rngP() * 0.95;
+        const ang = (i / pineCount - 0.5) * Math.PI * 1.12 + (rngP() - 0.5) * 0.08;
+        const db = 104 + rngP() * 28;
+        let px = Math.sin(ang) * db * 1.22, pz = -Math.cos(ang) * db;
+        if (Math.abs(px + 3.0) < 6.8 && pz > -114.5) pz -= 9.5 + rngP() * 8.0;
+        pineInst[i * 4 + 0] = px; pineInst[i * 4 + 1] = Math.max(0, (-pz - 106) * 0.14); pineInst[i * 4 + 2] = pz; pineInst[i * 4 + 3] = 0.85 + rngP() * 0.95;
       }
       pineGeo.setAttribute('aInst', new THREE.InstancedBufferAttribute(pineInst, 4));
-
       const pineMat = new THREE.ShaderMaterial({
-        uniforms: { uTime: uniforms.uTime },
-        vertexShader: `
-          attribute vec4 aBloom;
-          attribute vec4 aInst;
-          uniform float uTime;
-          varying vec3 vN;
-          varying float vTier;
-          varying float vDist;
-          varying float vY;
-          void main() {
-            vTier = aBloom.w;
-            vec3 p = position * aInst.w;
-            float sway = sin(uTime * 0.9 + aInst.x * 0.25 + aInst.z * 0.18) * 0.065 * max(0.0, position.y);
-            p.x += sway;
-            vec3 wp = p + vec3(aInst.x, aInst.y, aInst.z);
-            vN = normalize(normal);
-            vY = position.y / 6.5;
-            vDist = length(wp.xz);
-            gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-          }
-        `,
-        fragmentShader: `
-          varying vec3 vN;
-          varying float vTier;
-          varying float vDist;
-          varying float vY;
-          void main() {
-            if (vTier < -0.5) {
-              gl_FragColor = vec4(0.032, 0.042, 0.058, 1.0);
-              return;
-            }
-            float up = max(0.0, vN.y);
-            vec3 needles = vec3(0.024, 0.062, 0.072);
-            vec3 snowCap = vec3(0.42, 0.58, 0.72);
-            float snow = smoothstep(0.28, 0.62, up + vY * 0.18);
-            vec3 col = mix(needles, snowCap, snow * 0.76);
-            // Subtle aurora rim from above
-            col += vec3(0.05, 0.28, 0.24) * up * 0.48;
-            float fog = smoothstep(78.0, 178.0, vDist);
-            gl_FragColor = vec4(mix(col, vec3(0.052, 0.112, 0.195), fog * 0.74), 1.0);
-          }
-        `
+        transparent: true, uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `attribute vec4 aBloom; attribute vec4 aInst; uniform float uTime; varying vec3 vN; varying float vTier; varying float vDist; varying float vY; void main(){ vTier=aBloom.w; vec3 p=position*aInst.w; p.x+=sin(uTime*0.9+aInst.x*0.25+aInst.z*0.18)*0.065*max(0.0,position.y); vec3 wp=p+vec3(aInst.x,aInst.y,aInst.z); vN=normalize(normal); vY=position.y/6.5; vDist=length(wp.xz); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.0); }`,
+        fragmentShader: `uniform float uFade; varying vec3 vN; varying float vTier; varying float vDist; varying float vY; void main(){ if(vTier<-0.5){ gl_FragColor=vec4(0.032,0.042,0.058,uFade); return; } float up=max(0.0,vN.y); vec3 col=mix(vec3(0.024,0.062,0.072),vec3(0.42,0.58,0.72),smoothstep(0.28,0.62,up+vY*0.18)*0.76)+vec3(0.05,0.28,0.24)*up*0.48; gl_FragColor=vec4(mix(col,vec3(0.052,0.112,0.195),smoothstep(78.0,178.0,vDist)*0.74),uFade); }`
       });
-      const pineMesh = new THREE.InstancedMesh(pineGeo, pineMat, pineCount);
-      pineMesh.frustumCulled = false;
-      const ident = new THREE.Matrix4();
-      for (let i = 0; i < pineCount; i++) pineMesh.setMatrixAt(i, ident);
-      pineMesh.instanceMatrix.needsUpdate = true;
-      scene.add(pineMesh);
+      const pineMesh = new THREE.InstancedMesh(pineGeo, pineMat, pineCount); pineMesh.frustumCulled = false;
+      const ident = new THREE.Matrix4(); for (let i = 0; i < pineCount; i++) pineMesh.setMatrixAt(i, ident); pineMesh.instanceMatrix.needsUpdate = true;
+      lakeGroup.add(pineMesh);
 
-      /* 5. Realistic Distant Timber A-Frame Chalet + Pier + Smoke (~50 km Far Scale) */
-      const cabin = new THREE.Group();
-      cabin.position.set(-3.0, 0.0, -108.0);
-      cabin.scale.setScalar(0.95);
+      // Distant Lakeside Cabin + Dock
+      const cabin = new THREE.Group(); cabin.position.set(-3.0, 0.0, -108.0); cabin.scale.setScalar(0.95);
+      const darkT = new THREE.MeshBasicMaterial({ color: 0x0d131d });
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 4.4), darkT); dock.position.set(0, 0.16, 3.6); cabin.add(dock);
+      const baseD = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.28, 3.2), darkT); baseD.position.y = 0.24; cabin.add(baseD);
+      const cabB = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.55, 2.5), darkT); cabB.position.y = 1.06; cabin.add(cabB);
+      const rf = new THREE.Mesh(new THREE.ConeGeometry(2.85, 2.55, 4), darkT); rf.position.y = 2.95; rf.rotation.y = Math.PI * 0.25; cabin.add(rf);
+      const rfS = new THREE.Mesh(new THREE.ConeGeometry(2.94, 2.58, 4), new THREE.MeshBasicMaterial({ color: 0x5c7c96 })); rfS.position.set(0, 3.05, -0.05); rfS.rotation.y = Math.PI * 0.25; rfS.scale.set(1.03, 0.85, 1.03); cabin.add(rfS);
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), darkT); chim.position.set(0.82, 3.15, -0.45); cabin.add(chim);
+      const wMat = new THREE.MeshBasicMaterial({ color: 0xffd592 });
+      const lw = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.82), wMat); lw.position.set(0, 1.05, 1.27); cabin.add(lw);
+      const uf = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.56), wMat); uf.position.set(0, 2.22, 1.02); cabin.add(uf);
+      const hearthHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture('rgba(255,216,148,0.88)', 'rgba(255,142,68,0.28)'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); hearthHalo.position.set(0, 1.15, 1.65); hearthHalo.scale.set(16, 12.5, 1); cabin.add(hearthHalo);
+      const smokeTex = makeSmokeTexture(), smokePuffs = [];
+      for (let i = 0; i < 6; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0.24 })); cabin.add(sp); smokePuffs.push({ sp, phase: i / 6 }); }
+      lakeGroup.add(cabin);
 
-      const darkTimber = new THREE.MeshBasicMaterial({ color: 0x0d131d });
-      const snowRoofMat = new THREE.MeshBasicMaterial({ color: 0x5c7c96 });
-
-      const snowMound = new THREE.Mesh(new THREE.SphereGeometry(5.6, 12, 8), new THREE.MeshBasicMaterial({ color: 0x364f68 }));
-      snowMound.scale.set(1.5, 0.18, 1.1);
-      snowMound.position.y = -0.15;
-      cabin.add(snowMound);
-
-      // Tiny wooden lake dock stretching slightly onto the frozen ice
-      const dock = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 4.4), darkTimber);
-      dock.position.set(0, 0.16, 3.6);
-      cabin.add(dock);
-      [-0.48, 0.48].forEach((px) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.14), darkTimber);
-        post.position.set(px, 0.45, 5.5);
-        cabin.add(post);
-        const lan = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: makeGlowTexture('rgba(255,214,138,0.95)', 'rgba(255,148,68,0.34)'),
-          blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
-        }));
-        lan.position.set(px, 0.96, 5.5);
-        lan.scale.set(1.9, 1.9, 1);
-        cabin.add(lan);
-      });
-
-      const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.28, 3.2), darkTimber);
-      baseDeck.position.y = 0.24;
-      cabin.add(baseDeck);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.55, 2.5), darkTimber);
-      body.position.y = 1.06;
-      cabin.add(body);
-
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.85, 2.55, 4), darkTimber);
-      roof.position.y = 2.95;
-      roof.rotation.y = Math.PI * 0.25;
-      cabin.add(roof);
-
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(2.94, 2.58, 4), snowRoofMat);
-      snowCap.position.set(0, 3.05, -0.05);
-      snowCap.rotation.y = Math.PI * 0.25;
-      snowCap.scale.set(1.03, 0.85, 1.03);
-      cabin.add(snowCap);
-
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), darkTimber);
-      chimney.position.set(0.82, 3.15, -0.45);
-      cabin.add(chimney);
-
-      const winMat = new THREE.MeshBasicMaterial({ color: 0xffd592 });
-      const lowerWin = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.82), winMat);
-      lowerWin.position.set(0, 1.05, 1.27);
-      cabin.add(lowerWin);
-      const loftWin = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.56), winMat);
-      loftWin.position.set(0, 2.22, 1.02);
-      cabin.add(loftWin);
-
-      const mullionMat = new THREE.MeshBasicMaterial({ color: 0x161214 });
-      const mV = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.84), mullionMat);
-      mV.position.set(0, 1.05, 1.28);
-      cabin.add(mV);
-      const mH = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 0.06), mullionMat);
-      mH.position.set(0, 1.05, 1.28);
-      cabin.add(mH);
-
-      const hearthHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: makeGlowTexture('rgba(255,216,148,0.88)', 'rgba(255,142,68,0.28)'),
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
-      }));
-      hearthHalo.position.set(0, 1.15, 1.65);
-      hearthHalo.scale.set(16.0, 12.5, 1);
-      cabin.add(hearthHalo);
-
-      const smokeTex = makeSmokeTexture();
-      const smokePuffs = [];
-      for (let i = 0; i < 6; i++) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: smokeTex, transparent: true, depthWrite: false, opacity: 0.24
-        }));
-        cabin.add(sp);
-        smokePuffs.push({ sp, phase: i / 6 });
-      }
-      scene.add(cabin);
-
-      /* 6. HERO Moonlit Sacred Lotus (Double-Cupped Ribbed Opalescent Petals + Reflection) */
+      // Hero Opalescent Lotus + 4 Staggered Species
       const heroPetalGeo = createCuppedPetalGeo(0.76, 1.56, 0.22, 0.28, 0.0, true);
-      const sepalGeo = createCuppedPetalGeo(0.62, 1.02, 0.14, 0.16, 0.0, true);
       const heroPetalMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        uniforms: { uTime: uniforms.uTime, uDim: { value: 1.0 } },
-        vertexShader: `
-          varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-          void main() {
-            vUv = uv;
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            vN = normalize(mat3(modelMatrix) * normal);
-            vV = normalize(cameraPosition - wp.xyz);
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }
-        `,
+        uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv=uv; vec4 wp=modelMatrix*vec4(position,1.0); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-wp.xyz); gl_Position=projectionMatrix*viewMatrix*wp; }`,
+        fragmentShader: `uniform float uFade; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; float f=pow(max(0.0001,1.0-max(0.0,dot(N,normalize(vV)))),1.85); float tG=smoothstep(0.56,1.0,vUv.y); vec3 col=mix(vec3(0.11,0.28,0.58),vec3(0.56,0.84,0.98),vUv.y*0.85)+vec3(0.95,0.68,0.78)*(1.0-vUv.y)*0.26+vec3(0.94,0.98,1.0)*(f+tG*0.36)+vec3(1.0,0.64,0.42)*exp(-vUv.y*4.8)*0.52; gl_FragColor=vec4(col,clamp(0.38+f*0.56+tG*0.22,0.0,0.94)*uFade); }`
+      });
+      const heroLotus = new THREE.Group(); heroLotus.position.set(0, 0.04, -0.35);
+      const heroPetalPivots = [];
+      [{n:6,rad:0.12,sc:0.66,cl:0.15,op:0.42},{n:9,rad:0.21,sc:0.92,cl:0.28,op:0.86},{n:12,rad:0.30,sc:1.12,cl:0.42,op:1.26}].forEach((tr, ti) => {
+        for (let i = 0; i < tr.n; i++) {
+          const h = new THREE.Group(); h.rotation.y = (i / tr.n) * Math.PI * 2 + ti * 0.34;
+          const p = new THREE.Group(); p.position.set(0, 0.04, tr.rad);
+          const m = new THREE.Mesh(heroPetalGeo, heroPetalMat); m.scale.setScalar(tr.sc); p.add(m); h.add(p); heroLotus.add(h);
+          heroPetalPivots.push({ p, closed: tr.cl, open: tr.op, tier: ti, phase: i * 0.48 + ti });
+        }
+      });
+      const coreHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture('rgba(255,240,210,0.95)', 'rgba(255,158,92,0.48)'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.8 }));
+      coreHalo.position.y = 0.42; coreHalo.scale.setScalar(2.6); heroLotus.add(coreHalo);
+      lakeGroup.add(heroLotus);
+
+      function tagBloom(g, ang, cl, op, tier) {
+        const b = new Float32Array(g.attributes.position.count * 4);
+        for (let v = 0; v < g.attributes.position.count; v++) { b[v * 4] = ang; b[v * 4 + 1] = cl; b[v * 4 + 2] = op; b[v * 4 + 3] = tier; }
+        g.setAttribute('aBloom', new THREE.BufferAttribute(b, 4)); return g;
+      }
+      const mkStar = () => { const p = [], o = createCuppedPetalGeo(0.28, 1.38, 0.08, 0.42, 0, true), n = createCuppedPetalGeo(0.36, 1.22, 0.14, 0.32, 0, true); for (let i = 0; i < 3; i++) { p.push(tagBloom(o.clone(), i * Math.PI * 2 / 3, 0.16, 1.24, 0)); p.push(tagBloom(n.clone(), (i + 0.5) * Math.PI * 2 / 3, 0.1, 0.88, 0.35)); } return mergeSimpleGeos(p); };
+      const mkPeony = () => { const p = [], rp = createCuppedPetalGeo(0.56, 0.78, 0.22, 0.20, 0.02, false); for (let i = 0; i < 18; i++) { const f = i / 17, g = rp.clone(); g.scale(0.58 + f * 0.62, 0.64 + f * 0.52, 0.6 + f * 0.5); p.push(tagBloom(g, i * 2.39996, 0.14 + f * 0.22, 0.36 + f * 0.96, 0.6 - f * 0.6)); } return mergeSimpleGeos(p); };
+      const mkTulip = () => { const p = [], st = new THREE.CylinderGeometry(0.024, 0.036, 0.95, 5); st.translate(0, 0.47, 0); p.push(tagBloom(st, 0, 0, 0, -1)); const tp = createCuppedPetalGeo(0.46, 0.98, 0.22, -0.06, 0, true); for (let i = 0; i < 6; i++) { const g = tp.clone(); g.translate(0, 0.88, 0.02); p.push(tagBloom(g, i * Math.PI / 3 + (i % 2) * 0.08, 0.08, 0.38 + (i % 2) * 0.14, (i % 2) * 0.22)); } return mergeSimpleGeos(p); };
+      const mkLotus = () => { const p = [], lp = createCuppedPetalGeo(0.48, 1.02, 0.16, 0.22, 0, true); [[5,0.68,0.14,0.44,0.6],[8,0.94,0.3,1.0,0.25],[10,1.08,0.44,1.38,0]].forEach(([n,sc,cl,op,tr]) => { for (let i = 0; i < n; i++) { const g = lp.clone(); g.scale(sc, sc, sc); p.push(tagBloom(g, i * Math.PI * 2 / n + tr, cl, op, tr)); } }); return mergeSimpleGeos(p); };
+
+      const lakeSpeciesDefs = [
+        { geo: mkStar(),  b: '#3a3c8c', t: '#c6f6ff', c: '#ffd6a8', n: IS_MOBILE ? 22 : 42 },
+        { geo: mkPeony(), b: '#8c2856', t: '#ffd2ea', c: '#ffe29c', n: IS_MOBILE ? 20 : 38 },
+        { geo: mkTulip(), b: '#126c78', t: '#b8fff0', c: '#ffdc9e', n: IS_MOBILE ? 20 : 36 },
+        { geo: mkLotus(), b: '#1b589e', t: '#dff6ff', c: '#ffc48a', n: IS_MOBILE ? 18 : 34 }
+      ];
+      const rngL = createRng(6161);
+      lakeSpeciesDefs.forEach((sp) => {
+        const inst = new Float32Array(sp.n * 4);
+        for (let i = 0; i < sp.n; i++) {
+          const z = -4.2 - Math.pow(rngL(), 0.72) * 36.0;
+          let x = (rngL() - 0.5) * (12 + (-z) * 0.85) * 2;
+          if (Math.hypot(x, z) < 4.2) x += x >= 0 ? 4.8 : -4.8;
+          inst[i * 4] = x; inst[i * 4 + 1] = 0.2 + rngL() * 4.2; inst[i * 4 + 2] = z; inst[i * 4 + 3] = 0.55 + rngL() * 0.75;
+        }
+        sp.geo.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4));
+        const mat = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          uniforms: { uTime: uniforms.uTime, uLocalTime: uniforms.uLocalTime, uFade: uniforms.uWaterFade, uBase: { value: new THREE.Color(sp.b) }, uTip: { value: new THREE.Color(sp.t) }, uCore: { value: new THREE.Color(sp.c) } },
+          vertexShader: `attribute vec4 aBloom; attribute vec4 aInst; uniform float uTime; uniform float uLocalTime; varying vec2 vUv; varying float vDist; varying float vStem; varying float vOpen; void main(){ vUv=uv; vStem=aBloom.w<-0.5?1.0:0.0; float prog=clamp((uLocalTime-(aInst.y+max(0.0,aBloom.w)*1.1))/3.6,0.0,1.0); float ease=prog*prog*(3.0-2.0*prog); vOpen=ease; vec3 p=position; if(vStem<0.5){ float oA=mix(aBloom.y,aBloom.z,ease)+sin(uTime*2.1+aInst.x*0.8+aBloom.x*2.0)*(0.03+0.045*ease); float pY=position.y>0.84?0.88:0.04; vec3 loc=vec3(p.x,p.y-pY,p.z); vec3 tilt=vec3(loc.x,loc.y*cos(oA)-loc.z*sin(oA)+pY,loc.y*sin(oA)+loc.z*cos(oA)+0.11); p=vec3(tilt.x*cos(aBloom.x)-tilt.z*sin(aBloom.x),tilt.y,tilt.x*sin(aBloom.x)+tilt.z*cos(aBloom.x)); } p.x+=sin(uTime*0.9+aInst.x*0.18)*0.11*max(0.0,p.y); vec3 wp=p*aInst.w+vec3(aInst.x,0.035,aInst.z); vDist=length(vec2(aInst.x,aInst.z)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.0); }`,
+          fragmentShader: `uniform vec3 uBase; uniform vec3 uTip; uniform vec3 uCore; uniform float uFade; varying vec2 vUv; varying float vDist; varying float vStem; varying float vOpen; void main(){ if(vStem>0.5){ gl_FragColor=vec4(0.10,0.34,0.32,0.82*uFade); return; } float tip=smoothstep(0.45,1.0,vUv.y); vec3 col=mix(uBase,uTip,tip*0.82+0.12)+uCore*exp(-vUv.y*4.4)*(0.25+0.55*vOpen); gl_FragColor=vec4(col,(0.58+tip*0.30)*(1.0-smoothstep(26.0,58.0,vDist)*0.65)*uFade); }`
+        });
+        const im = new THREE.InstancedMesh(sp.geo, mat, sp.n); im.frustumCulled = false; for (let i = 0; i < sp.n; i++) im.setMatrixAt(i, ident); im.instanceMatrix.needsUpdate = true; lakeGroup.add(im);
+      });
+
+      const snowTex = makeSnowflakeTexture(), snowN = IS_MOBILE ? 180 : 320;
+      const sGeo = new THREE.BufferGeometry(), sPos = new Float32Array(snowN * 3), sSeed = new Float32Array(snowN * 4), rngSn = createRng(2828);
+      for (let i = 0; i < snowN; i++) {
+        const hF = i < snowN * 0.35; sPos[i * 3] = (rngSn() - 0.5) * (hF ? 4.8 : 38); sPos[i * 3 + 1] = rngSn() * 14; sPos[i * 3 + 2] = hF ? (rngSn() - 0.5) * 4 : -34 + rngSn() * 42;
+        sSeed[i * 4] = rngSn(); sSeed[i * 4 + 1] = 0.4 + rngSn() * 1.1; sSeed[i * 4 + 2] = 0.6 + rngSn() * 1.6; sSeed[i * 4 + 3] = hF ? 1 : 0;
+      }
+      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sGeo.setAttribute('aSeed', new THREE.BufferAttribute(sSeed, 4));
+      lakeGroup.add(new THREE.Points(sGeo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTex: { value: snowTex }, uTime: uniforms.uTime, uRise: uniforms.uRise, uDpr: uniforms.uDpr, uFade: uniforms.uWaterFade },
+        vertexShader: `attribute vec4 aSeed; uniform float uTime; uniform float uRise; uniform float uDpr; varying float vA; void main(){ vec3 p=position; p.y=mod(p.y+uRise*aSeed.y,15.0)-0.2; p.x+=sin(uTime*0.8+aSeed.x*20.0)*0.75; vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv; gl_PointSize=clamp((12.0+aSeed.z*14.0)*uDpr*(6.5/max(1.5,-mv.z)),3.0,32.0); vA=smoothstep(0.0,1.2,p.y)*(1.0-smoothstep(10.5,14.8,p.y))*0.55; }`,
+        fragmentShader: `uniform sampler2D uTex; uniform float uFade; varying float vA; void main(){ vec4 t=texture2D(uTex,gl_PointCoord); if(t.a<0.04) discard; gl_FragColor=vec4(vec3(0.76,0.94,1.0),t.a*vA*uFade); }`
+      })));
+
+      /* ==================== PART B: UNDERWATER PHYSICS & LAKEBED ==================== */
+      // Underwater volumetric dome so background fades smoothly into deep arctic abyss
+      const underSkyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, transparent: true,
+        uniforms: { uFade: uniforms.uWaterFade },
+        vertexShader: `varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `uniform float uFade; varying vec3 vDir; void main(){ float h=clamp(vDir.y*0.5+0.5,0.0,1.0); vec3 col=mix(vec3(0.008,0.042,0.088),vec3(0.04,0.22,0.34),pow(max(0.0001,h),1.6)); gl_FragColor=vec4(col,uFade); }`
+      });
+      const underDome = new THREE.Mesh(new THREE.SphereGeometry(52, 24, 16), underSkyMat);
+      underDome.position.set(0, -4.0, 0);
+      underwaterGroup.add(underDome);
+
+      // Undulating Lakebed Floor with Animated Real-Time Underwater Caustics!
+      const bedGeo = new THREE.PlaneGeometry(36, 36, 48, 48);
+      bedGeo.rotateX(-Math.PI / 2);
+      const bPosAttr = bedGeo.attributes.position;
+      for (let i = 0; i < bPosAttr.count; i++) {
+        const bx = bPosAttr.getX(i), bz = bPosAttr.getZ(i);
+        const flatCenter = smoothstep(0.9, 3.6, Math.hypot(bx, bz + 1.8));
+        bPosAttr.setY(i, (Math.sin(bx * 0.55) * 0.16 + Math.cos(bz * 0.48) * 0.18 + Math.sin((bx + bz) * 1.1) * 0.06) * flatCenter);
+      }
+      bedGeo.computeVertexNormals();
+      const bedMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade, uBoxGlow: uniforms.uBoxGlow },
+        vertexShader: `varying vec3 vW; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
         fragmentShader: `
-          uniform float uTime; uniform float uDim;
-          varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-          void main() {
-            vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
-            vec3 V = normalize(vV);
-            float fres = pow(max(0.0001, 1.0 - max(0.0, dot(N, V))), 1.85);
-            float ribs = 0.5 + 0.5 * sin((vUv.x - 0.5) * 44.0 + vUv.y * 4.0);
-            float midDx = (vUv.x - 0.5) * 14.0;
-            float midrib = exp(-(midDx * midDx)) * (1.0 - vUv.y * 0.4);
-            float tipGlow = smoothstep(0.56, 1.0, vUv.y);
-            vec3 col = mix(vec3(0.11, 0.28, 0.58), vec3(0.56, 0.84, 0.98), vUv.y * 0.85);
-            col += vec3(0.95, 0.68, 0.78) * (1.0 - vUv.y) * 0.26;
-            col += vec3(0.32, 0.66, 0.92) * (ribs * 0.12 + midrib * 0.28);
-            col += vec3(0.94, 0.98, 1.0) * (fres * 1.05 + tipGlow * 0.36);
-            col += vec3(1.0, 0.64, 0.42) * exp(-vUv.y * 4.8) * 0.52;
-            float alpha = clamp((0.38 + fres * 0.56 + tipGlow * 0.22) * uDim, 0.0, 0.94);
-            gl_FragColor = vec4(col * (0.86 + 0.22 * uDim), alpha);
+          uniform float uTime; uniform float uFade; uniform float uBoxGlow; varying vec3 vW;
+          float caust(vec2 p){
+            float a = sin(p.x*2.4 + uTime*1.3 + sin(p.y*1.9 - uTime*0.9));
+            float b = cos(p.y*2.7 - uTime*1.1 + cos(p.x*2.1 + uTime*1.4));
+            return pow(max(0.0, 0.5 + 0.5*(a*b)), 3.2);
+          }
+          void main(){
+            float dist = length(vW.xz - vec2(0.0, -1.8));
+            vec3 silt = vec3(0.025, 0.082, 0.125) + vec3(0.015, 0.032, 0.04) * sin(vW.x*3.5)*cos(vW.z*3.2);
+            float c = caust(vW.xz*0.78) + caust(vW.xz*1.22 + vec2(3.1, 1.7))*0.65;
+            vec3 col = silt + vec3(0.16, 0.62, 0.78) * c * 0.42 * (1.0 - smoothstep(4.5, 13.5, dist));
+            // Subtle warm spill radiating from the cracking velvet ring box!
+            col += vec3(1.0, 0.74, 0.36) * exp(-dist * dist * 1.1) * uBoxGlow * 0.85;
+            col = mix(col, vec3(0.008, 0.045, 0.095), smoothstep(4.2, 14.5, dist));
+            gl_FragColor = vec4(col, uFade);
           }
         `
       });
-      const reflPetalMat = heroPetalMat.clone();
-      reflPetalMat.uniforms = { uTime: uniforms.uTime, uDim: { value: 0.34 } };
+      const lakebedMesh = new THREE.Mesh(bedGeo, bedMat);
+      lakebedMesh.position.y = BOX_GROUND_Y;
+      underwaterGroup.add(lakebedMesh);
 
-      const heroPetalPivots = [];
-      const reflPetalPivots = [];
-      function buildHeroLotus(isRefl) {
-        const g = new THREE.Group();
-        const mat = isRefl ? reflPetalMat : heroPetalMat;
-        const pivots = isRefl ? reflPetalPivots : heroPetalPivots;
-        const tiers = [
-          { n: 6, rad: 0.12, sc: 0.66, closed: 0.15, open: 0.40, geo: heroPetalGeo },
-          { n: 9, rad: 0.21, sc: 0.92, closed: 0.28, open: 0.86, geo: heroPetalGeo },
-          { n: 12, rad: 0.30, sc: 1.12, closed: 0.42, open: 1.28, geo: heroPetalGeo },
-          { n: 8, rad: 0.34, sc: 0.94, closed: 0.72, open: 1.50, geo: sepalGeo }
-        ];
-        tiers.forEach((tr, ti) => {
-          for (let i = 0; i < tr.n; i++) {
-            const h = new THREE.Group();
-            h.rotation.y = (i / tr.n) * Math.PI * 2 + ti * 0.34;
-            const p = new THREE.Group();
-            p.position.set(0, 0.04, tr.rad);
-            const m = new THREE.Mesh(tr.geo, mat);
-            m.scale.setScalar(tr.sc);
-            p.add(m);
-            h.add(p);
-            g.add(h);
-            pivots.push({ p, closed: tr.closed, open: tr.open, tier: ti, phase: i * 0.48 + ti });
+      // Volumetric Light God-Rays Streaming Down from Water Surface Opening
+      const rayMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `uniform float uTime; uniform float uFade; varying vec2 vUv; void main(){ float beam=pow(max(0.0,sin(vUv.x*18.8495+uTime*0.6)),3.0)*0.45+0.15; float fade=smoothstep(0.0,0.22,vUv.y)*(1.0-smoothstep(0.65,1.0,vUv.y)); gl_FragColor=vec4(vec3(0.18,0.68,0.82)*beam*fade*0.28*uFade,1.0); }`
+      });
+      const rayCone = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 5.2, 7.6, 20, 1, true), rayMat);
+      rayCone.position.set(0, -3.5, -0.4);
+      underwaterGroup.add(rayCone);
+
+      // Glacial Lakebed Rocks & Swaying Underwater Kelp (clear radius around box!)
+      const rockMat = new THREE.MeshBasicMaterial({ color: 0x0c2436, transparent: true, opacity: 1.0 });
+      const rngUw = createRng(5151);
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + rngUw() * 0.25;
+        const rad = 2.6 + rngUw() * 5.8;
+        const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28 + rngUw() * 0.55, 0), rockMat);
+        rk.position.set(Math.cos(ang) * rad, BOX_GROUND_Y + 0.08, BOX_Z + Math.sin(ang) * rad);
+        rk.scale.set(1.2, 0.55 + rngUw() * 0.4, 1.0);
+        rk.rotation.set(rngUw(), rngUw(), rngUw());
+        underwaterGroup.add(rk);
+      }
+
+      const kelpMat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide, transparent: true,
+        uniforms: { uTime: uniforms.uTime, uFade: uniforms.uWaterFade },
+        vertexShader: `uniform float uTime; varying vec2 vUv; void main(){ vUv=uv; vec3 p=position; p.x+=sin(uTime*1.4+uv.y*3.2+modelMatrix[3][0])*0.22*uv.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0); }`,
+        fragmentShader: `uniform float uFade; varying vec2 vUv; void main(){ gl_FragColor=vec4(mix(vec3(0.02,0.12,0.14),vec3(0.08,0.36,0.34),vUv.y),0.88*uFade); }`
+      });
+      for (let i = 0; i < 26; i++) {
+        const ang = rngUw() * Math.PI * 2;
+        const rad = 2.1 + rngUw() * 6.5;
+        const kh = 1.1 + rngUw() * 2.2;
+        const kb = new THREE.Mesh(new THREE.PlaneGeometry(0.16, kh, 1, 8), kelpMat);
+        kb.position.set(Math.cos(ang) * rad, BOX_GROUND_Y + kh * 0.5, BOX_Z + Math.sin(ang) * rad);
+        kb.rotation.y = rngUw() * Math.PI;
+        underwaterGroup.add(kb);
+      }
+
+      // Buoyant Rising Air Bubbles & Underwater Marine Snow
+      const bubN = IS_MOBILE ? 160 : 280;
+      const bubGeo = new THREE.BufferGeometry(), bubPos = new Float32Array(bubN * 3), bubSeed = new Float32Array(bubN * 4);
+      for (let i = 0; i < bubN; i++) {
+        bubPos[i * 3] = (rngUw() - 0.5) * 12; bubPos[i * 3 + 1] = BOX_GROUND_Y + rngUw() * 7.2; bubPos[i * 3 + 2] = BOX_Z + (rngUw() - 0.5) * 11;
+        bubSeed[i * 4] = rngUw(); bubSeed[i * 4 + 1] = 0.45 + rngUw() * 1.15; bubSeed[i * 4 + 2] = 0.6 + rngUw() * 1.5; bubSeed[i * 4 + 3] = rngUw() * 6.28;
+      }
+      bubGeo.setAttribute('position', new THREE.BufferAttribute(bubPos, 3));
+      bubGeo.setAttribute('aSeed', new THREE.BufferAttribute(bubSeed, 4));
+      underwaterGroup.add(new THREE.Points(bubGeo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: uniforms.uTime, uDpr: uniforms.uDpr, uFade: uniforms.uWaterFade },
+        vertexShader: `attribute vec4 aSeed; uniform float uTime; uniform float uDpr; varying float vA; void main(){ vec3 p=position; p.y=-7.0+mod(p.y+7.0+uTime*aSeed.y,7.2); p.x+=sin(uTime*1.8+aSeed.w)*0.18; p.z+=cos(uTime*1.5+aSeed.w)*0.14; vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv; gl_PointSize=clamp((4.5+aSeed.z*6.0)*uDpr*(4.0/max(1.0,-mv.z)),2.0,22.0); vA=smoothstep(-7.0,-6.2,p.y)*(1.0-smoothstep(-0.6,0.1,p.y))*0.65; }`,
+        fragmentShader: `uniform float uFade; varying float vA; void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c); if(d>0.5) discard; float rim=smoothstep(0.28,0.48,d); float spec=1.0-smoothstep(0.0,0.18,length(c-vec2(-0.15,0.15))); gl_FragColor=vec4(vec3(0.62,0.92,1.0),(rim*0.72+spec*0.95)*vA*uFade); }`
+      })));
+
+      /* ==================== PART C: WORLD 1 AT NIGHT (FLOWER MEADOW) ==================== */
+      // Velvety Night Sky Dome with crisp stars + luminous Moon!
+      const nightSkyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false, transparent: true,
+        uniforms: { uTime: uniforms.uTime, uMix: uniforms.uGardenMix },
+        vertexShader: `varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `
+          uniform float uTime; uniform float uMix; varying vec3 vDir;
+          float h21(vec2 p){ p=fract(p*vec2(127.1,311.7)); p+=dot(p,p+34.5); return fract(p.x*p.y); }
+          void main(){
+            vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);
+            vec3 sky = mix(vec3(0.032, 0.048, 0.115), vec3(0.008, 0.012, 0.036), smoothstep(0.0, 0.72, h));
+            vec2 suv = vec2(atan(d.x, d.z+0.00001)*52.0, asin(clamp(d.y,-1.0,1.0))*60.0);
+            float sr = h21(floor(suv));
+            if (sr > 0.962 && h > 0.05) {
+              sky += vec3(0.90, 0.94, 1.0) * (1.0 - smoothstep(0.0, 0.22, length(fract(suv)-0.5))) * (0.55 + 0.45*sin(uTime*2.1+sr*60.0));
+            }
+            // Luminous silver full moon straight ahead above the night flower meadow horizon
+            vec3 moonDir = normalize(vec3(0.16, 0.24, -0.95));
+            float mDot = max(0.0, dot(d, moonDir));
+            sky += vec3(0.92, 0.95, 1.0) * smoothstep(0.9965, 0.9985, mDot) * 1.15;
+            sky += vec3(0.38, 0.50, 0.78) * pow(max(0.0001, mDot), 28.0) * 0.55;
+            gl_FragColor = vec4(sky, uMix);
           }
-        });
-        if (!isRefl) {
-          const filMat = new THREE.MeshBasicMaterial({ color: 0xffd092 });
-          for (let i = 0; i < 14; i++) {
-            const a = (i / 14) * Math.PI * 2;
-            const r = 0.08 + (i % 2) * 0.06;
-            const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.40, 4), filMat);
-            fil.position.set(Math.cos(a) * r, 0.22, Math.sin(a) * r);
-            fil.rotation.z = -Math.cos(a) * 0.22;
-            fil.rotation.x = Math.sin(a) * 0.22;
-            g.add(fil);
-            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff5d4 }));
-            tip.position.set(Math.cos(a) * (r + 0.05), 0.43, Math.sin(a) * (r + 0.05));
-            g.add(tip);
+        `
+      });
+      const nightSky = new THREE.Mesh(new THREE.SphereGeometry(95, 36, 24), nightSkyMat);
+      nightSky.position.set(0, BOX_GROUND_Y, BOX_Z);
+      nightGardenGroup.add(nightSky);
+
+      // Moonlit Meadow Ground + subtle distant pathway off to the side (sitting BETWEEN flowers!)
+      const meadowMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: { uMix: uniforms.uGardenMix, uBoxGlow: uniforms.uBoxGlow, uWave: uniforms.uTransitionWave },
+        vertexShader: `varying vec3 vW; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+        fragmentShader: `
+          uniform float uMix; uniform float uBoxGlow; uniform float uWave; varying vec3 vW;
+          float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+          void main(){
+            float d = length(vW.xz - vec2(0.0, -1.8));
+            float grain = 0.8 + 0.2*sin(vW.x*4.2)*cos(vW.z*3.8);
+            vec3 grass = vec3(0.022, 0.056, 0.045) * grain;
+            // Winding stone pathway curves off gently to the right/background -> we sit BETWEEN the flowers!
+            float pathX = 2.6 + sin(vW.z * 0.22) * 0.8;
+            float onPath = 1.0 - smoothstep(0.45, 1.05, abs(vW.x - pathX));
+            vec3 col = mix(grass, vec3(0.095, 0.088, 0.115), onPath * 0.55);
+            col += vec3(1.0, 0.74, 0.36) * exp(-d * d * 0.9) * uBoxGlow * 0.75;
+            // Subtle golden-silver radial reality shift ring wave
+            float ring = exp(-pow((d - uWave * 14.0) * 1.4, 2.0)) * (1.0 - smoothstep(0.82, 1.0, uWave));
+            col += vec3(0.96, 0.84, 0.58) * ring * 0.85;
+            col = mix(col, vec3(0.032, 0.048, 0.115), smoothstep(10.0, 34.0, d));
+            gl_FragColor = vec4(col, uMix);
           }
+        `
+      });
+      const meadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(76, 76), meadowMat);
+      meadowFloor.rotation.x = -Math.PI / 2;
+      meadowFloor.position.y = BOX_GROUND_Y;
+      nightGardenGroup.add(meadowFloor);
+
+      // Moonlit Garden Flowers Surrounding Us (roses, lavender, moon-daisies, tall swaying grass!)
+      const gRng = createRng(7744);
+      const gardenSpecies = [
+        { geo: mkPeony(), b: '#521536', t: '#e8a2c8', c: '#ffd996', n: IS_MOBILE ? 36 : 70 }, // Night Rose / Peony
+        { geo: mkStar(),  b: '#222868', t: '#b8dcff', c: '#fff0c8', n: IS_MOBILE ? 32 : 64 }, // Moonflower Star
+        { geo: mkTulip(), b: '#1e4268', t: '#d8e8ff', c: '#ffdfaa', n: IS_MOBILE ? 38 : 74 }  // Night Tulip / Stalk
+      ];
+      gardenSpecies.forEach((sp) => {
+        const inst = new Float32Array(sp.n * 4);
+        for (let i = 0; i < sp.n; i++) {
+          // Dense wrapping amphitheater hugging left, right, foreground-sides & behind the velvet box!
+          let x = (gRng() - 0.5) * 16.0;
+          let z = BOX_Z + 1.8 - gRng() * 14.5;
+          // Keep clean clear circle directly around the velvet box & camera sightline!
+          const dBox = Math.hypot(x, z - BOX_Z);
+          if (dBox < 0.92 || (Math.abs(x) < 0.72 && z > BOX_Z - 0.2)) {
+            x += (x >= 0 ? 1 : -1) * (0.95 + gRng() * 0.9);
+          }
+          // Leave subtle winding path lane open off to the right
+          if (Math.abs(x - (2.6 + Math.sin(z * 0.22) * 0.8)) < 0.75) x -= 1.5;
+          inst[i * 4] = x; inst[i * 4 + 1] = gRng() * 6.28; inst[i * 4 + 2] = z; inst[i * 4 + 3] = 0.34 + gRng() * 0.42;
         }
-        const coreHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: makeGlowTexture('rgba(255,240,210,0.95)', 'rgba(255,158,92,0.48)'),
-          blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: isRefl ? 0.24 : 0.82
-        }));
-        coreHalo.position.y = 0.42;
-        coreHalo.scale.setScalar(isRefl ? 2.0 : 2.8);
-        g.add(coreHalo);
+        sp.geo.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4));
+        const mat = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          uniforms: { uTime: uniforms.uTime, uMix: uniforms.uGardenMix, uBase: { value: new THREE.Color(sp.b) }, uTip: { value: new THREE.Color(sp.t) }, uCore: { value: new THREE.Color(sp.c) } },
+          vertexShader: `attribute vec4 aBloom; attribute vec4 aInst; uniform float uTime; varying vec2 vUv; varying float vStem; varying float vDist; void main(){ vUv=uv; vStem=aBloom.w<-0.5?1.0:0.0; vec3 p=position; if(vStem<0.5){ float oA=mix(aBloom.y,aBloom.z,0.88)+sin(uTime*1.8+aInst.y+aBloom.x)*0.04; float pY=position.y>0.84?0.88:0.04; vec3 loc=vec3(p.x,p.y-pY,p.z); vec3 tilt=vec3(loc.x,loc.y*cos(oA)-loc.z*sin(oA)+pY,loc.y*sin(oA)+loc.z*cos(oA)+0.10); p=vec3(tilt.x*cos(aBloom.x)-tilt.z*sin(aBloom.x),tilt.y,tilt.x*sin(aBloom.x)+tilt.z*cos(aBloom.x)); } p.x+=sin(uTime*1.05+aInst.x*0.3+aInst.y)*0.08*max(0.0,p.y); vec3 wp=p*aInst.w+vec3(aInst.x,-7.0,aInst.z); vDist=length(wp.xz-vec2(0.0,-1.8)); gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.0); }`,
+          fragmentShader: `uniform vec3 uBase; uniform vec3 uTip; uniform vec3 uCore; uniform float uMix; varying vec2 vUv; varying float vStem; varying float vDist; void main(){ if(vStem>0.5){ gl_FragColor=vec4(0.06,0.18,0.14,0.88*uMix); return; } float tip=smoothstep(0.45,1.0,vUv.y); vec3 col=mix(uBase,uTip,tip*0.84+0.12)+uCore*exp(-vUv.y*4.4)*0.36; float f=(1.0-smoothstep(9.0,19.0,vDist)*0.6); gl_FragColor=vec4(col,0.92*f*uMix); }`
+        });
+        const im = new THREE.InstancedMesh(sp.geo, mat, sp.n); im.frustumCulled = false; for (let i = 0; i < sp.n; i++) im.setMatrixAt(i, ident); im.instanceMatrix.needsUpdate = true; nightGardenGroup.add(im);
+      });
+
+      // Soft Silhouette Garden Trees Hugging the Distant Night Horizon
+      const gTreeMat = new THREE.MeshBasicMaterial({ color: 0x060b14, transparent: true, opacity: 0.0 });
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 15 - 0.5) * Math.PI * 1.15;
+        const rad = 18 + gRng() * 9;
+        const tc = new THREE.Mesh(new THREE.ConeGeometry(1.8 + gRng() * 1.2, 6.2 + gRng() * 4.5, 6), gTreeMat);
+        tc.position.set(Math.sin(ang) * rad, BOX_GROUND_Y + 3.0, BOX_Z - Math.cos(ang) * rad);
+        nightGardenGroup.add(tc);
+      }
+
+      // Drifting Warm Golden Fireflies Through the Night Flower Garden!
+      const ffN = IS_MOBILE ? 60 : 120;
+      const ffGeo = new THREE.BufferGeometry(), ffPos = new Float32Array(ffN * 3), ffSeed = new Float32Array(ffN * 4);
+      for (let i = 0; i < ffN; i++) {
+        ffPos[i * 3] = (gRng() - 0.5) * 14.0;
+        ffPos[i * 3 + 1] = BOX_GROUND_Y + 0.28 + gRng() * 2.8;
+        ffPos[i * 3 + 2] = BOX_Z + 1.5 - gRng() * 12.0;
+        ffSeed[i * 4] = gRng() * 6.28; ffSeed[i * 4 + 1] = 0.6 + gRng() * 1.2; ffSeed[i * 4 + 2] = 0.8 + gRng() * 1.4; ffSeed[i * 4 + 3] = gRng();
+      }
+      ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+      ffGeo.setAttribute('aSeed', new THREE.BufferAttribute(ffSeed, 4));
+      nightGardenGroup.add(new THREE.Points(ffGeo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: uniforms.uTime, uDpr: uniforms.uDpr, uMix: uniforms.uGardenMix },
+        vertexShader: `attribute vec4 aSeed; uniform float uTime; uniform float uDpr; varying float vGlow; void main(){ vec3 p=position; p.x+=sin(uTime*aSeed.y*0.6+aSeed.x)*0.45; p.y+=cos(uTime*aSeed.y*0.8+aSeed.x)*0.22; vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv; gl_PointSize=clamp((9.0+aSeed.z*8.0)*uDpr*(4.5/max(1.2,-mv.z)),3.0,26.0); vGlow=0.35+0.65*pow(max(0.0,0.5+0.5*sin(uTime*aSeed.y*1.9+aSeed.w*20.0)),2.0); }`,
+        fragmentShader: `uniform float uMix; varying float vGlow; void main(){ float d=length(gl_PointCoord-0.5); if(d>0.5) discard; float g=pow(max(0.0,1.0-d*2.0),2.4); gl_FragColor=vec4(vec3(1.0,0.88,0.48)*g*vGlow*1.2*uMix,g*uMix); }`
+      })));
+
+      /* ==================== PART D: VELVET RING BOX (UNMOVED, UNSHAKEN!) ==================== */
+      const boxGroup = new THREE.Group();
+      boxGroup.position.set(0, BOX_GROUND_Y, BOX_Z);
+      boxGroup.visible = false;
+
+      // Subtle tactile micro-velvet Fresnel shader material (deep burgundy/plum velvet)
+      const velvetMat = new THREE.ShaderMaterial({
+        uniforms: { uGlow: uniforms.uBoxGlow, uGarden: uniforms.uGardenMix },
+        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-wp.xyz); gl_Position=projectionMatrix*viewMatrix*wp; }`,
+        fragmentShader: `uniform float uGlow; uniform float uGarden; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(max(0.0001,1.0-max(0.0,dot(normalize(vN),normalize(vV)))),2.1); vec3 base=vec3(0.16,0.032,0.072); vec3 lightCol=mix(vec3(0.24,0.62,0.78),vec3(0.76,0.52,0.64),uGarden); vec3 col=base*(0.65+0.35*max(0.0,normalize(vN).y))+lightCol*f*0.42+vec3(1.0,0.72,0.34)*uGlow*0.22; gl_FragColor=vec4(col,1.0); }`
+      });
+      const velvetInnerMat = new THREE.MeshBasicMaterial({ color: 0x16040a });
+      const goldTrimMat = new THREE.MeshBasicMaterial({ color: 0xe6bf74 });
+
+      // Lower Base Box Shell + Recessed dark inner well + slit cushion
+      const baseShell = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.68), velvetMat);
+      baseShell.position.y = 0.12;
+      boxGroup.add(baseShell);
+      const innerCushion = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.58), velvetInnerMat);
+      innerCushion.position.y = 0.235;
+      boxGroup.add(innerCushion);
+      const goldLip = new THREE.Mesh(new THREE.BoxGeometry(0.695, 0.014, 0.695), goldTrimMat);
+      goldLip.position.y = 0.235;
+      boxGroup.add(goldLip);
+      // Small brass front push-clasp button
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.052, 0.03), goldTrimMat);
+      clasp.position.set(0, 0.21, 0.345);
+      boxGroup.add(clasp);
+
+      // Warm golden inner aura glowing gently as the lid cracks open!
+      const boxAura = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: makeGlowTexture('rgba(255,232,175,0.92)', 'rgba(255,172,78,0.0)'),
+        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.0
+      }));
+      boxAura.position.set(0, 0.34, 0.02);
+      boxAura.scale.set(1.35, 1.0, 1);
+      boxGroup.add(boxAura);
+
+      // Hinged Top Lid (`lidPivot` placed precisely at back rim!)
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.24, -0.34);
+      const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.68), velvetMat);
+      lidMesh.position.set(0, 0.09, 0.34);
+      lidPivot.add(lidMesh);
+      const lidLiner = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.58), new THREE.MeshBasicMaterial({ color: 0x260814, side: THREE.DoubleSide }));
+      lidLiner.rotation.x = Math.PI / 2;
+      lidLiner.position.set(0, 0.005, 0.34);
+      lidPivot.add(lidLiner);
+      const lidGold = new THREE.Mesh(new THREE.BoxGeometry(0.695, 0.012, 0.695), goldTrimMat);
+      lidGold.position.set(0, 0.008, 0.34);
+      lidPivot.add(lidGold);
+      boxGroup.add(lidPivot);
+      fgBoxScene.add(boxGroup);
+
+      /* ==================== PART E: HERO DIAMOND ENGAGEMENT RING (RAZOR-SHARP FOCUS!) ==================== */
+      const ringRoot = new THREE.Group();
+      ringRoot.visible = false;
+
+      // Custom Metallic Band Shader (Real polished platinum/white-gold specular reflections without external HDR!)
+      const metalMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: uniforms.uTime },
+        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-wp.xyz); gl_Position=projectionMatrix*viewMatrix*wp; }`,
+        fragmentShader: `
+          uniform float uTime; varying vec3 vN; varying vec3 vV;
+          void main(){
+            vec3 N=normalize(vN); vec3 V=normalize(vV); vec3 R=reflect(-V,N);
+            float fres=pow(max(0.0001,1.0-max(0.0,dot(N,V))),2.8);
+            // Studio-softbox + moonlight specular environment bands
+            float spec1=pow(max(0.0,dot(R,normalize(vec3(0.45,0.82,0.58)))),18.0);
+            float spec2=pow(max(0.0,dot(R,normalize(vec3(-0.72,0.34,0.62)))),10.0);
+            float horizonBand=smoothstep(-0.18,0.18,R.y)*(1.0-smoothstep(0.18,0.52,R.y));
+            vec3 base=mix(vec3(0.46,0.44,0.48),vec3(0.96,0.92,0.84),0.38+0.42*horizonBand);
+            vec3 col=base+vec3(1.0,0.96,0.88)*spec1*1.45+vec3(0.76,0.88,1.0)*spec2*0.85+vec3(1.0,0.98,0.94)*fres*0.58;
+            gl_FragColor=vec4(col,1.0);
+          }
+        `
+      });
+
+      const bandMesh = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.0155, 24, 64), metalMat);
+      ringRoot.add(bandMesh);
+
+      // Tapered 6-Prong Tiffany Crown Basket sitting squarely atop the band
+      const basketCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.026, 12), metalMat);
+      basketCollar.position.set(0, 0.112, 0);
+      ringRoot.add(basketCollar);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const prong = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0052, 0.058, 6), metalMat);
+        prong.position.set(Math.cos(a) * 0.026, 0.136, Math.sin(a) * 0.026);
+        prong.rotation.z = -Math.cos(a) * 0.34;
+        prong.rotation.x = Math.sin(a) * 0.34;
+        ringRoot.add(prong);
+      }
+
+      // Brilliant-Cut Faceted Diamond Geometry (flat non-indexed normals for crisp real fire!)
+      function createDiamondGeo(rad) {
+        const segs = 12;
+        const tY = rad * 0.42, tR = rad * 0.56, gY = rad * 0.04, pY = -rad * 0.88;
+        const verts = [];
+        const tri = (a, b, c) => verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+          const t0 = [Math.cos(a0) * tR, tY, Math.sin(a0) * tR];
+          const t1 = [Math.cos(a1) * tR, tY, Math.sin(a1) * tR];
+          const g0 = [Math.cos(a0) * rad, gY, Math.sin(a0) * rad];
+          const g1 = [Math.cos(a1) * rad, gY, Math.sin(a1) * rad];
+          tri([0, tY, 0], t1, t0);       // Flat crown table
+          tri(t0, t1, g0);               // Crown bezel facet A
+          tri(t1, g1, g0);               // Crown bezel facet B
+          tri(g0, g1, [0, pY, 0]);       // Pavilion culet facet
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        g.computeVertexNormals();
         return g;
       }
-      const heroLotus = buildHeroLotus(false);
-      heroLotus.position.set(0, 0.03, 0);
-      scene.add(heroLotus);
-      const heroLotusRefl = buildHeroLotus(true);
-      heroLotusRefl.position.set(0, -0.04, 0);
-      heroLotusRefl.scale.y = -1;
-      scene.add(heroLotusRefl);
 
-      /* 7. 4 DISTINCT AESTHETIC FLOWER SPECIES — Staggered Natural Bloom + Living Breeze! */
-      function tagBloom(geo, ang, closed, open, tier) {
-        const cnt = geo.attributes.position.count;
-        const b = new Float32Array(cnt * 4);
-        for (let v = 0; v < cnt; v++) {
-          b[v * 4 + 0] = ang;
-          b[v * 4 + 1] = closed;
-          b[v * 4 + 2] = open;
-          b[v * 4 + 3] = tier;
-        }
-        geo.setAttribute('aBloom', new THREE.BufferAttribute(b, 4));
-        return geo;
-      }
-
-      // Species 1: Frost Star Lily / Orchid (6 slender gracefully recurved star petals)
-      const starParts = [];
-      const lilyOuter = createCuppedPetalGeo(0.28, 1.38, 0.08, 0.42, 0.0, true);
-      const lilyInner = createCuppedPetalGeo(0.36, 1.22, 0.14, 0.32, 0.0, true);
-      for (let i = 0; i < 3; i++) {
-        starParts.push(tagBloom(lilyOuter.clone(), (i / 3) * Math.PI * 2, 0.16, 1.24, 0.0));
-        starParts.push(tagBloom(lilyInner.clone(), ((i + 0.5) / 3) * Math.PI * 2, 0.10, 0.88, 0.35));
-      }
-      const starLilyGeo = mergeSimpleGeos(starParts);
-
-      // Species 2: Winter Frost Peony / Rose (20 lush Fibonacci cupped ruffled petals)
-      const peonyParts = [];
-      const rosePetal = createCuppedPetalGeo(0.56, 0.78, 0.22, 0.20, 0.02, false);
-      const goldenAng = 2.39996323;
-      for (let i = 0; i < 20; i++) {
-        const f = i / 19;
-        const g = rosePetal.clone();
-        g.scale(0.58 + f * 0.62, 0.64 + f * 0.52, 0.6 + f * 0.5);
-        peonyParts.push(tagBloom(g, i * goldenAng, 0.14 + f * 0.22, 0.36 + f * 0.96, 0.65 - f * 0.65));
-      }
-      const peonyGeo = mergeSimpleGeos(peonyParts);
-
-      // Species 3: Aurora Crystal Tulip (tall slender swaying goblet bloom on stem)
-      const tulipParts = [];
-      const tStem = new THREE.CylinderGeometry(0.024, 0.036, 0.95, 5);
-      tStem.translate(0, 0.47, 0);
-      tulipParts.push(tagBloom(tStem, 0, 0, 0, -1.0));
-      const tPetal = createCuppedPetalGeo(0.46, 0.98, 0.22, -0.06, 0.0, true);
-      for (let i = 0; i < 6; i++) {
-        const g = tPetal.clone();
-        g.translate(0, 0.88, 0.02);
-        tulipParts.push(tagBloom(g, (i / 6) * Math.PI * 2 + (i % 2) * 0.08, 0.08, 0.38 + (i % 2) * 0.14, (i % 2) * 0.22));
-      }
-      const tulipGeo = mergeSimpleGeos(tulipParts);
-
-      // Species 4: Compact Ice Lotus (crisp pointed multi-whorl water bloom)
-      const lotusParts = [];
-      const lPetal = createCuppedPetalGeo(0.48, 1.02, 0.16, 0.22, 0.0, true);
-      [
-        { n: 5, sc: 0.68, closed: 0.14, open: 0.44, tier: 0.6 },
-        { n: 8, sc: 0.94, closed: 0.30, open: 1.00, tier: 0.25 },
-        { n: 10, sc: 1.08, closed: 0.44, open: 1.38, tier: 0.0 }
-      ].forEach((tr) => {
-        for (let i = 0; i < tr.n; i++) {
-          const g = lPetal.clone();
-          g.scale(tr.sc, tr.sc, tr.sc);
-          lotusParts.push(tagBloom(g, (i / tr.n) * Math.PI * 2 + tr.tier, tr.closed, tr.open, tr.tier));
-        }
-      });
-      const iceLotusGeo = mergeSimpleGeos(lotusParts);
-
-      function makeSpeciesMat(baseHex, tipHex, coreHex) {
-        return new THREE.ShaderMaterial({
-          transparent: true, depthWrite: false, side: THREE.DoubleSide,
-          uniforms: {
-            uTime: uniforms.uTime,
-            uLocalTime: uniforms.uLocalTime,
-            uBase: { value: new THREE.Color(baseHex) },
-            uTip: { value: new THREE.Color(tipHex) },
-            uCore: { value: new THREE.Color(coreHex) }
-          },
-          vertexShader: `
-            attribute vec4 aBloom;
-            attribute vec4 aInst; // x, bloomStartSec, z, scale
-            uniform float uTime;
-            uniform float uLocalTime;
-            varying vec2 vUv;
-            varying float vDist;
-            varying float vStem;
-            varying float vOpen;
-            void main() {
-              vUv = uv;
-              vStem = aBloom.w < -0.5 ? 1.0 : 0.0;
-              // Staggered organic opening per flower (outer sepals relax FIRST!)
-              float myStart = aInst.y + max(0.0, aBloom.w) * 1.6;
-              float progress = clamp((uLocalTime - myStart) / 4.2, 0.0, 1.0);
-              // Gentle natural overshoot settle curve
-              float ease = progress * progress * (3.0 - 2.0 * progress) + sin(progress * 3.14159) * 0.08 * progress;
-              vOpen = clamp(ease, 0.0, 1.0);
-
-              vec3 p = position;
-              vec3 posRot;
-              if (vStem > 0.5) {
-                posRot = p;
-              } else {
-                float flutter = sin(uTime * 2.1 + aInst.x * 0.8 + aBloom.x * 2.0) * (0.032 + 0.048 * vOpen);
-                float openAng = mix(aBloom.y, aBloom.z, clamp(ease, 0.0, 1.08)) + flutter;
-                float cO = cos(openAng), sO = sin(openAng);
-                // Tulip petals pivot from top of stem (y=0.88), others near lake surface
-                float pivotY = position.y > 0.84 ? 0.88 : 0.04;
-                vec3 loc = vec3(p.x, p.y - pivotY, p.z);
-                vec3 tilted = vec3(loc.x, loc.y * cO - loc.z * sO + pivotY, loc.y * sO + loc.z * cO + 0.11);
-                float cy = cos(aBloom.x), sy = sin(aBloom.x);
-                posRot = vec3(tilted.x * cy - tilted.z * sy, tilted.y, tilted.x * sy + tilted.z * cy);
-              }
-
-              // Travelling sweeping breeze wave ruffling across the lake
-              float gust = sin(uTime * 0.92 + aInst.x * 0.18 + aInst.z * 0.14);
-              posRot.x += gust * 0.12 * max(0.0, posRot.y);
-              posRot.z += cos(uTime * 0.78 + aInst.x * 0.15) * 0.06 * max(0.0, posRot.y);
-
-              vec3 wp = posRot * aInst.w + vec3(aInst.x, 0.035, aInst.z);
-              vDist = length(vec2(aInst.x, aInst.z));
-              gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform vec3 uBase;
-            uniform vec3 uTip;
-            uniform vec3 uCore;
-            varying vec2 vUv;
-            varying float vDist;
-            varying float vStem;
-            varying float vOpen;
-            void main() {
-              if (vStem > 0.5) {
-                gl_FragColor = vec4(0.10, 0.34, 0.32, 0.82);
-                return;
-              }
-              float ribs = 0.5 + 0.5 * sin((vUv.x - 0.5) * 26.0);
-              float tip = smoothstep(0.45, 1.0, vUv.y);
-              vec3 col = mix(uBase, uTip, tip * 0.82 + 0.12) + vec3(0.08, 0.12, 0.18) * ribs;
-              // Warm heart intensifies gracefully as each flower opens
-              col += uCore * exp(-vUv.y * 4.4) * (0.25 + 0.55 * vOpen);
-              float fade = 1.0 - smoothstep(26.0, 58.0, vDist) * 0.65;
-              gl_FragColor = vec4(col, (0.58 + tip * 0.30) * fade);
-            }
-          `
-        });
-      }
-
-      const speciesDefs = [
-        { geo: starLilyGeo, mat: makeSpeciesMat('#3a3c8c', '#c6f6ff', '#ffd6a8'), count: IS_MOBILE ? 24 : 46, poolHex: 'rgba(138, 198, 255, 0.34)' },
-        { geo: peonyGeo,    mat: makeSpeciesMat('#8c2856', '#ffd2ea', '#ffe29c'), count: IS_MOBILE ? 22 : 42, poolHex: 'rgba(255, 132, 192, 0.32)' },
-        { geo: tulipGeo,    mat: makeSpeciesMat('#126c78', '#b8fff0', '#ffdc9e'), count: IS_MOBILE ? 22 : 40, poolHex: 'rgba(92, 240, 212, 0.30)' },
-        { geo: iceLotusGeo, mat: makeSpeciesMat('#1b589e', '#dff6ff', '#ffc48a'), count: IS_MOBILE ? 20 : 38, poolHex: 'rgba(128, 206, 255, 0.32)' }
-      ];
-
-      const rngL = createRng(6161);
-      const poolTexCache = {};
-      speciesDefs.forEach((sp, si) => {
-        const instData = new Float32Array(sp.count * 4);
-        const poolTex = poolTexCache[si] || makeGlowTexture(sp.poolHex, 'rgba(30, 80, 140, 0.08)');
-        poolTexCache[si] = poolTex;
-        const poolMat = new THREE.MeshBasicMaterial({
-          map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
-        });
-
-        for (let i = 0; i < sp.count; i++) {
-          const z = -3.8 - Math.pow(rngL(), 0.72) * 38.0;
-          const spreadX = 11.5 + (-z) * 0.85;
-          let x = (rngL() - 0.5) * spreadX * 2;
-          if (Math.hypot(x, z) < 3.9) x += x >= 0 ? 4.4 : -4.4;
-
-          // Distinct natural staggered opening times (0.2s .. 11.5s)!
-          const bloomStart = 0.25 + rngL() * 10.6;
-          const sc = 0.56 + rngL() * 0.76;
-          instData[i * 4 + 0] = x;
-          instData[i * 4 + 1] = bloomStart;
-          instData[i * 4 + 2] = z;
-          instData[i * 4 + 3] = sc;
-
-          // Subtle colored ice-light reflection pool right under each flower
-          const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6 * sc, 3.2 * sc), poolMat);
-          pool.rotation.x = -Math.PI / 2;
-          pool.position.set(x, 0.015, z);
-          scene.add(pool);
-        }
-
-        sp.geo.setAttribute('aInst', new THREE.InstancedBufferAttribute(instData, 4));
-        const mesh = new THREE.InstancedMesh(sp.geo, sp.mat, sp.count);
-        mesh.frustumCulled = false;
-        for (let i = 0; i < sp.count; i++) mesh.setMatrixAt(i, ident);
-        mesh.instanceMatrix.needsUpdate = true;
-        scene.add(mesh);
-      });
-
-      /* 8. Rising Dendritic Snowflakes */
-      const snowTex = makeSnowflakeTexture();
-      const snowCount = IS_MOBILE ? 220 : 380;
-      const sGeo = new THREE.BufferGeometry();
-      const sPos = new Float32Array(snowCount * 3);
-      const sSeed = new Float32Array(snowCount * 4);
-      const rngSn = createRng(2828);
-      for (let i = 0; i < snowCount; i++) {
-        const isHeroFlake = i < snowCount * 0.35;
-        sPos[i * 3 + 0] = isHeroFlake ? (rngSn() - 0.5) * 4.8 : (rngSn() - 0.5) * 38.0;
-        sPos[i * 3 + 1] = rngSn() * 14.0;
-        sPos[i * 3 + 2] = isHeroFlake ? (rngSn() - 0.5) * 4.0 : -34.0 + rngSn() * 42.0;
-        sSeed[i * 4 + 0] = rngSn();
-        sSeed[i * 4 + 1] = 0.4 + rngSn() * 1.1;
-        sSeed[i * 4 + 2] = 0.6 + rngSn() * 1.6;
-        sSeed[i * 4 + 3] = isHeroFlake ? 1.0 : 0.0;
-      }
-      sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
-      sGeo.setAttribute('aSeed', new THREE.BufferAttribute(sSeed, 4));
-      const snowMat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { uTex: { value: snowTex }, uTime: uniforms.uTime, uLift: uniforms.uLift, uRise: uniforms.uRise, uDpr: uniforms.uDpr },
-        vertexShader: `
-          attribute vec4 aSeed;
-          uniform float uTime; uniform float uLift; uniform float uRise; uniform float uDpr;
-          varying float vAlpha; varying float vWarm;
-          void main() {
-            vec3 p = position;
-            p.y = mod(p.y + uRise * aSeed.y * mix(0.65, 1.35, aSeed.w), 15.0) - 0.2;
-            p.x += sin(uTime * 0.8 + aSeed.x * 20.0) * (0.75 + uLift * 0.55);
-            vec4 mv = modelViewMatrix * vec4(p, 1.0);
-            gl_Position = projectionMatrix * mv;
-            gl_PointSize = clamp((12.0 + aSeed.z * 16.0) * uDpr * (6.5 / max(1.5, -mv.z)), 3.0, 38.0);
-            vAlpha = smoothstep(0.0, 1.2, p.y) * (1.0 - smoothstep(10.5, 14.8, p.y)) * (0.48 + 0.52 * uLift * aSeed.w);
-            vWarm = aSeed.w * smoothstep(0.2, 0.9, uLift) * (aSeed.x > 0.75 ? 1.0 : 0.0);
-          }
-        `,
+      const diamondMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: uniforms.uTime },
+        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vN=normalize(mat3(modelMatrix)*normal); vV=normalize(cameraPosition-wp.xyz); gl_Position=projectionMatrix*viewMatrix*wp; }`,
         fragmentShader: `
-          uniform sampler2D uTex; varying float vAlpha; varying float vWarm;
-          void main() {
-            vec4 t = texture2D(uTex, gl_PointCoord);
-            if (t.a < 0.04) discard;
-            gl_FragColor = vec4(mix(vec3(0.76, 0.94, 1.0), vec3(1.0, 0.80, 0.68), vWarm) * 1.15, t.a * vAlpha);
+          uniform float uTime; varying vec3 vN; varying vec3 vV;
+          void main(){
+            vec3 N=normalize(vN); vec3 V=normalize(vV); vec3 R=reflect(-V,N);
+            float fres=pow(max(0.0001,1.0-max(0.0,dot(N,V))),2.0);
+            float sW=pow(max(0.0,dot(R,normalize(vec3(0.4,0.85,0.62)))),10.0);
+            float sB=pow(max(0.0,dot(R,normalize(vec3(-0.65,0.35,0.65)))),7.0);
+            float sG=pow(max(0.0,dot(R,normalize(vec3(0.18,-0.55,0.8)))),8.0);
+            float sparkle=0.5+0.5*sin(R.x*26.0+uTime*2.6)*cos(R.y*24.0-uTime*1.9);
+            vec3 col=vec3(0.76,0.86,0.96)*0.65
+                    +vec3(1.0,1.0,1.0)*(sW*1.65+fres*0.95)
+                    +vec3(0.42,0.78,1.0)*sB*1.05
+                    +vec3(1.0,0.68,0.86)*sG*0.62
+                    +vec3(1.0,0.96,0.86)*pow(max(0.0,sparkle),5.0)*0.75;
+            gl_FragColor=vec4(col,1.0);
           }
         `
       });
-      const snowPoints = new THREE.Points(sGeo, snowMat);
-      snowPoints.frustumCulled = false;
-      scene.add(snowPoints);
+      const diamondMesh = new THREE.Mesh(createDiamondGeo(0.044), diamondMat);
+      diamondMesh.position.set(0, 0.155, 0);
+      ringRoot.add(diamondMesh);
+
+      // Subtle diamond star-glint sprite texture
+      function makeStarGlintTex() {
+        const c = document.createElement('canvas'); c.width = c.height = 128;
+        const x = c.getContext('2d');
+        const g = x.createRadialGradient(64, 64, 0, 64, 64, 52);
+        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(220,242,255,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+        x.strokeStyle = 'rgba(255,255,255,0.92)'; x.lineWidth = 2.6;
+        x.beginPath(); x.moveTo(64, 4); x.lineTo(64, 124); x.moveTo(4, 64); x.lineTo(124, 64); x.stroke();
+        return new THREE.CanvasTexture(c);
+      }
+      const glintTex = makeStarGlintTex();
+      const glint1 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+      glint1.position.set(0.025, 0.175, 0.028); glint1.scale.setScalar(0.11); ringRoot.add(glint1);
+      const glint2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+      glint2.position.set(-0.022, 0.165, 0.024); glint2.scale.setScalar(0.085); ringRoot.add(glint2);
+      ringFocusScene.add(ringRoot);
+
+      function setActive(isActive) {
+        if (!isActive && proposalEl) {
+          proposalEl.style.opacity = '0';
+          proposalEl.style.transform = 'translate(-50%, 14px)';
+        }
+      }
+
+      function onResize() {
+        const bw = Math.max(2, Math.round(W * 0.65));
+        const bh = Math.max(2, Math.round(H * 0.65));
+        rtA.setSize(bw, bh);
+        rtB.setSize(bw, bh);
+        ppMat.uniforms.uRes.value.set(bw, bh);
+      }
 
       function update(t, dt, visTime) {
         uniforms.uTime.value = visTime;
         uniforms.uLocalTime.value = t;
-        const heroBloom = smoothstep(0.35, 5.4, t);
-        const lift = smoothstep(11.5, 17.5, t);
-        uniforms.uLift.value = lift;
-        risePos += dt * lerp(0.42, 1.45, lift);
+        risePos += dt * 0.45;
         uniforms.uRise.value = risePos;
 
-        const breezeGust = Math.sin(visTime * 0.92) * 0.055;
+        // Animate hero lotus & smoke during opening 5s
+        const heroBloom = smoothstep(0.35, 4.6, t);
+        const breeze = Math.sin(visTime * 0.92) * 0.045;
         heroPetalPivots.forEach((hp) => {
-          const tp = smoothstep(hp.tier * 0.14, 1.0, heroBloom);
-          hp.p.rotation.x = lerp(hp.closed, hp.open, tp) + Math.sin(visTime * 1.8 + hp.phase) * 0.032 + breezeGust;
+          hp.p.rotation.x = lerp(hp.closed, hp.open, smoothstep(hp.tier * 0.14, 1.0, heroBloom)) + Math.sin(visTime * 1.8 + hp.phase) * 0.03 + breeze;
         });
-        reflPetalPivots.forEach((hp) => {
-          const tp = smoothstep(hp.tier * 0.14, 1.0, heroBloom);
-          hp.p.rotation.x = lerp(hp.closed, hp.open, tp) + Math.sin(visTime * 1.8 + hp.phase) * 0.032 + breezeGust;
-        });
-
         smokePuffs.forEach((p) => {
           const u = (visTime * 0.11 + p.phase) % 1.0;
           p.sp.position.set(0.82 + u * 2.4 + Math.sin(visTime * 0.8 + p.phase * 6.0) * 0.35, 3.8 + u * 5.6, -0.45);
-          const sc = 0.9 + u * 4.2;
-          p.sp.scale.set(sc, sc, 1);
-          p.sp.material.opacity = Math.sin(u * Math.PI) * 0.24;
+          p.sp.scale.set(0.9 + u * 4.2, 0.9 + u * 4.2, 1);
+          p.sp.material.opacity = Math.sin(u * Math.PI) * 0.24 * uniforms.uWaterFade.value;
         });
 
-        const pullBack = smoothstep(2.6, 9.8, t);
+        /* ==================== TIMELINE CHOREOGRAPHY ==================== */
+        // 0..5.0s: Above frozen lake | 5.0..6.2s: Plunge into meltwater | 6.2..11.4s: Descend to lakebed box
+        // 11.4..14.0s: Sit before box, crack open | 14.0..17.6s: World dissolves to World 1 Night (UNMOVED!)
+        // 17.6..20.6s: Box fully opens revealing ring | 20.6..24.2s: Ring floats to focus + BG blurs + caption!
         const isNarrow = W / H < 0.78;
-        const dist = lerp(isNarrow ? 6.2 : 4.9, isNarrow ? 10.6 : 9.2, pullBack);
-        const camY = lerp(2.05, isNarrow ? 2.65 : 2.45, pullBack) - state.lookY * 0.48;
-        const lookY = lerp(0.55, isNarrow ? 2.1 : 1.95, pullBack);
-        const ang = state.lookX * 0.34 + Math.sin(t * 0.14) * 0.14;
+        const diveU = smoothstep(4.8, 11.2, t);
+        const breach = Math.exp(-Math.pow((t - 5.95) / 0.42, 2));
+        const gardenMix = smoothstep(14.0, 17.5, t);
+        const waveProg = clamp((t - 13.8) / 3.8, 0, 1);
+        const waterFade = 1.0 - gardenMix;
 
-        camera.position.set(Math.sin(ang) * dist, camY, Math.cos(ang) * dist);
-        camera.lookAt(-0.4, lookY, -38.0);
+        uniforms.uGardenMix.value = gardenMix;
+        uniforms.uWaterFade.value = waterFade;
+        uniforms.uTransitionWave.value = waveProg;
+        lakeGroup.visible = t < 17.6;
+        underwaterGroup.visible = t >= 4.2 && waterFade > 0.005;
+        nightGardenGroup.visible = gardenMix > 0.005;
+        rockMat.opacity = waterFade;
+        gTreeMat.opacity = gardenMix;
+
+        // Smooth camera flight! Note: COMPLETELY UNMOVED & UNSHAKEN during t = 12.2 .. 25+!
+        const sitPos = new THREE.Vector3(0, BOX_GROUND_Y + 1.15, BOX_Z + (isNarrow ? 2.65 : 2.15));
+        const sitLook = new THREE.Vector3(0, BOX_GROUND_Y + 0.34, BOX_Z);
+
+        if (t < 4.8) {
+          const drift = state.lookX * 0.28 + Math.sin(t * 0.16) * 0.12;
+          const dist = lerp(isNarrow ? 6.0 : 4.9, isNarrow ? 7.4 : 6.4, smoothstep(0.0, 4.4, t));
+          camera.position.set(Math.sin(drift) * dist, lerp(2.05, 2.35, smoothstep(0.0, 4.4, t)) - state.lookY * 0.35, Math.cos(drift) * dist);
+          camera.lookAt(-0.3, 1.35, -34.0);
+        } else if (t < 12.2) {
+          // Smooth plunge straight into open meltwater hole (0, 0, 1.85), down through liquid water to box!
+          const p1 = smoothstep(4.8, 6.2, t); // glide over & breach waterline
+          const p2 = smoothstep(6.0, 12.0, t); // descend smoothly through underwater world to sit before box
+          const midX = lerp(0, 0, p1);
+          const midY = lerp(2.25, -1.65, p1);
+          const midZ = lerp(4.6, 1.85, p1);
+          camera.position.set(lerp(midX, sitPos.x, p2), lerp(midY, sitPos.y, p2), lerp(midZ, sitPos.z, p2));
+          camera.lookAt(lerp(0, sitLook.x, p2), lerp(-2.8, sitLook.y, p2), lerp(1.0, sitLook.z, p2));
+        } else {
+          // LOCKED, UNMOVED, UNSHAKEN while the entire world transforms around the box!
+          camera.position.copy(sitPos);
+          camera.lookAt(sitLook);
+        }
+
+        // Velvet ring box stays rock-solid in place once submerged
+        boxGroup.visible = t >= 6.0;
+        const crackOpen = smoothstep(12.6, 14.1, t) * 0.30;
+        const fullOpen = smoothstep(17.4, 20.1, t) * 1.62;
+        lidPivot.rotation.x = -(crackOpen + fullOpen);
+
+        const glowAmt = smoothstep(12.6, 14.6, t) * 0.95 * (1.0 - smoothstep(20.6, 23.0, t) * 0.55);
+        uniforms.uBoxGlow.value = glowAmt;
+        boxAura.material.opacity = glowAmt * 0.78;
+
+        // Diamond Ring rises gracefully from the open velvet cushion into sharp center screen focus!
+        const liftU = smoothstep(19.6, 23.4, t);
+        ringRoot.visible = t >= 17.5;
+        const startPos = new THREE.Vector3(0, BOX_GROUND_Y + 0.34, BOX_Z + 0.02);
+        const focusDist = isNarrow ? 1.02 : 0.78;
+        const focusDir = new THREE.Vector3().subVectors(sitLook, sitPos).normalize();
+        const endPos = new THREE.Vector3().copy(sitPos).addScaledVector(focusDir, focusDist);
+        endPos.y += isNarrow ? 0.04 : 0.025;
+
+        ringRoot.position.lerpVectors(startPos, endPos, liftU);
+        ringRoot.scale.setScalar(lerp(0.86, 1.0, liftU));
+        // Gentle heroic presentation tilt & slow captivating sparkle spin once in focus
+        ringRoot.rotation.set(
+          lerp(0.08, -0.34, liftU),
+          lerp(0.0, 0.42, liftU) + Math.sin(visTime * 0.75) * 0.22 * liftU,
+          Math.sin(visTime * 0.5) * 0.05 * liftU
+        );
+
+        const gPulse1 = liftU * (0.45 + 0.55 * Math.pow(maxZero(Math.sin(visTime * 2.8)), 3.0));
+        const gPulse2 = liftU * (0.35 + 0.65 * Math.pow(maxZero(Math.cos(visTime * 2.2 + 1.1)), 3.0));
+        glint1.material.opacity = gPulse1 * 0.95;
+        glint2.material.opacity = gPulse2 * 0.85;
+
+        // Post-process controls (underwater ripple wobble + creamy bokeh DOF blur behind sharp ring!)
+        ppMat.uniforms.uTime.value = visTime;
+        ppMat.uniforms.uWaterWobble.value = smoothstep(5.6, 6.4, t) * (1.0 - smoothstep(13.6, 15.6, t));
+        ppMat.uniforms.uBreachFlash.value = breach;
+        const blurAmt = smoothstep(20.6, 23.8, t);
+        ppMat.uniforms.uBlur.value = blurAmt;
+        ppMat.uniforms.uDim.value = blurAmt;
+
+        // Reveal just the single bottom caption: "will u be mine ?"
+        if (proposalEl && state.world === 2) {
+          const capIn = smoothstep(22.6, 25.0, t);
+          proposalEl.style.opacity = capIn.toFixed(3);
+          proposalEl.style.transform = `translate(-50%, ${(1 - capIn) * 14}px)`;
+        }
       }
 
-      return { scene, camera, uniforms, update };
+      function maxZero(x) { return x > 0 ? x : 0; }
+
+      function render(r) {
+        const prevAuto = r.autoClear;
+        r.autoClear = false;
+        const blurVal = ppMat.uniforms.uBlur.value;
+        const wobbleVal = ppMat.uniforms.uWaterWobble.value;
+        const flashVal = ppMat.uniforms.uBreachFlash.value;
+        const usePP = blurVal > 0.004 || wobbleVal > 0.004 || flashVal > 0.004;
+
+        if (!usePP) {
+          r.setRenderTarget(null);
+          r.clear(true, true, false);
+          r.render(bgScene, camera);
+          if (boxGroup.visible) { r.clearDepth(); r.render(fgBoxScene, camera); }
+          if (ringRoot.visible) { r.render(ringFocusScene, camera); }
+        } else {
+          // Pass 1: Render world (+ resting velvet box when blurring!) into rtA
+          r.setRenderTarget(rtA);
+          r.clear(true, true, false);
+          r.render(bgScene, camera);
+          if (boxGroup.visible && blurVal > 0.004) { r.clearDepth(); r.render(fgBoxScene, camera); }
+
+          // Pass 2: Horizontal blur -> rtB
+          ppMat.uniforms.uTex.value = rtA.texture;
+          ppMat.uniforms.uDir.value.set(1, 0);
+          r.setRenderTarget(rtB);
+          r.clear(true, true, false);
+          r.render(ppScene, ppCam);
+
+          // Pass 3: Vertical blur -> screen
+          ppMat.uniforms.uTex.value = rtB.texture;
+          ppMat.uniforms.uDir.value.set(0, 1);
+          r.setRenderTarget(null);
+          r.clear(true, true, false);
+          r.render(ppScene, ppCam);
+
+          // Pass 4: Keep box sharp before ring floats forward, then ONLY the ring stays razor sharp!
+          r.clearDepth();
+          if (boxGroup.visible && blurVal <= 0.004) r.render(fgBoxScene, camera);
+          if (ringRoot.visible) r.render(ringFocusScene, camera);
+        }
+
+        r.autoClear = prevAuto;
+      }
+
+      return { scene: bgScene, camera, uniforms, onResize, setActive, update, render };
     }
-    /* =====================================================================
+/* =====================================================================
        Initialize Engines & Resize Handling
        ===================================================================== */
     let gardenWorld = null;
@@ -3388,6 +3602,7 @@
         lakeWorld.camera.aspect = W / H;
         lakeWorld.camera.updateProjectionMatrix();
         lakeWorld.uniforms.uDpr.value = DPR;
+        lakeWorld.onResize();
       }
 
       fwEngine.resize();
@@ -3404,6 +3619,8 @@
     }
 
     applyWorldTheme(0);
+    if (typeof WORLDS !== 'undefined' && WORLDS[2]) WORLDS[2].duration = 28;
+    if (lakeWorld) lakeWorld.setActive(false);
     if (veil) veil.style.opacity = '0';
     onResize();
     syncAudioUI();
@@ -3446,6 +3663,7 @@
             state.worldTime = 0;
             applyWorldTheme(state.world);
             if (state.world === 1) fwEngine.reset();
+            if (lakeWorld) lakeWorld.setActive(state.world === 2);
           }
         } else {
           state.veilAlpha = Math.max(0, state.veilAlpha - rawDt * 1.6);
@@ -3455,7 +3673,7 @@
             if (tourFill) {
               tourFill.style.width = `${clamp((state.worldTime / curDur) * 100, 0, 100)}%`;
             }
-            if (state.autoTour && state.worldTime >= curDur) {
+            if (state.autoTour && state.world !== 2 && state.worldTime >= curDur) {
               switchWorld((state.world + 1) % WORLDS.length);
             }
           }
@@ -3469,7 +3687,7 @@
           fwEngine.draw(state.worldTime, dt, visTime);
         } else if (state.world === 2 && lakeWorld && renderer) {
           lakeWorld.update(state.worldTime, dt, visTime);
-          renderer.render(lakeWorld.scene, lakeWorld.camera);
+          lakeWorld.render(renderer);
         }
       } catch (err) {
         renderFailed = true;
