@@ -1874,40 +1874,126 @@
         const isNarrow = W / H < 0.78;
         const deckY = horizonY - 26;
 
-        // 1. Distant city skyline
-        const midL = isNarrow ? W * 0.31 : W * 0.33;
-        const midR = isNarrow ? W * 0.69 : W * 0.67;
-        for (let x = -10; x < W + 20; x += 16 + rng() * 14) {
-          const inCenter = x > midL && x < midR;
-          const bw = 13 + rng() * 22;
-          const centerPeak = inCenter ? 1 - Math.abs((x - W * 0.5) / (W * 0.22)) : 0;
-          const bh = inCenter
-            ? 24 + Math.max(0, centerPeak) * (42 + rng() * 42) + (rng() < 0.14 ? 26 : 0)
-            : 12 + rng() * 24;
-          c.fillStyle = inCenter ? '#050811' : '#060a14';
-          c.fillRect(x, horizonY - bh, bw, bh + 2);
-          if (inCenter && rng() < 0.30) {
-            c.fillRect(x + bw * 0.22, horizonY - bh - 12, bw * 0.56, 12);
-            c.fillRect(x + bw * 0.46, horizonY - bh - 24, 2, 14);
-          }
-          for (let wy = horizonY - bh + 5; wy < horizonY - 4; wy += 5) {
-            for (let wx = x + 3; wx < x + bw - 3; wx += 4.5) {
-              if (rng() < (inCenter ? 0.42 : 0.26)) {
-                c.fillStyle = rng() < 0.76
-                  ? `rgba(255, 208, 128, ${0.32 + rng() * 0.45})`
-                  : `rgba(195, 226, 255, ${0.24 + rng() * 0.32})`;
-                c.fillRect(wx, wy, 1.8, 2.2);
+// 1. Distant city skyline (2 depth layers scaled relative to bridgeTowerH)
+        const midL = isNarrow ? W * 0.30 : W * 0.32;
+        const midR = isNarrow ? W * 0.70 : W * 0.68;
+        const baseScale = bridgeTowerH;
+
+        function drawSkylineLayer(layerSeed, isBack) {
+          const lRng = createRng(layerSeed);
+          const stepMin = isNarrow ? (isBack ? 14 : 12) : (isBack ? 24 : 20);
+          const stepVar = isNarrow ? 14 : 24;
+          const bwMin = isNarrow ? 14 : 24;
+          const bwVar = isNarrow ? 18 : 34;
+
+          for (let x = -16; x < W + 24; x += stepMin + lRng() * stepVar) {
+            const bw = bwMin + lRng() * bwVar;
+            const cx = x + bw * 0.5;
+            const inCenter = cx > midL && cx < midR;
+            const centerPeak = inCenter
+              ? Math.max(0, 1 - Math.abs((cx - W * 0.5) / (W * 0.21)))
+              : 0;
+
+            let bh;
+            if (inCenter) {
+              // Downtown cluster rises taller than the bridge towers, still clear of "i wanna be urs"
+              const frac = (isBack ? 0.62 : 0.44) + centerPeak * (isBack ? 0.42 : 0.34) + lRng() * 0.16;
+              bh = baseScale * Math.min(1.22, frac);
+            } else {
+              // Much taller side skyline framing the bridges without swallowing the main cables
+              const edgeBoost = Math.pow(Math.abs((cx - W * 0.5) / (W * 0.5)), 1.6);
+              const frac = (isBack ? 0.38 : 0.26) + lRng() * (isBack ? 0.28 : 0.24) + edgeBoost * (isBack ? 0.18 : 0.14);
+              bh = baseScale * frac;
+            }
+            const topY = horizonY - bh;
+
+            c.fillStyle = isBack
+              ? (inCenter ? '#090f1d' : '#080d1a')
+              : (inCenter ? '#04070f' : '#050812');
+            c.fillRect(x, topY, bw, bh + 4);
+
+            // Architectural crowns, stepped Art-Deco setbacks & rooftop spires
+            const crownRoll = lRng();
+            let spireTopY = topY;
+            if (inCenter || crownRoll < 0.38) {
+              if (crownRoll < 0.42) {
+                const sw = bw * (0.56 + lRng() * 0.18);
+                const sh = baseScale * (0.05 + lRng() * 0.07);
+                c.fillRect(cx - sw * 0.5, topY - sh, sw, sh + 1);
+                spireTopY = topY - sh;
+                if (inCenter && lRng() < 0.60) {
+                  const sw2 = sw * 0.52;
+                  const sh2 = sh * 0.60;
+                  c.fillRect(cx - sw2 * 0.5, topY - sh - sh2, sw2, sh2 + 1);
+                  spireTopY = topY - sh - sh2;
+                }
+                if (inCenter && isBack && lRng() < 0.45) {
+                  const spireH = baseScale * (0.09 + lRng() * 0.08);
+                  c.fillRect(cx - 1, spireTopY - spireH, 2, spireH + 2);
+                  c.fillStyle = 'rgba(255, 78, 68, 0.90)';
+                  c.beginPath();
+                  c.arc(cx, spireTopY - spireH, 1.5, 0, Math.PI * 2);
+                  c.fill();
+                  c.fillStyle = '#090f1d';
+                }
+              } else if (crownRoll < 0.68) {
+                const slopeH = Math.min(26, bw * 0.36);
+                c.beginPath();
+                c.moveTo(x, topY);
+                c.lineTo(x + bw, topY - slopeH);
+                c.lineTo(x + bw, topY + 1);
+                c.closePath();
+                c.fill();
+              } else {
+                const phW = bw * 0.46;
+                const phH = 5 + lRng() * 7;
+                c.fillRect(cx - phW * 0.5, topY - phH, phW, phH + 1);
               }
+            }
+
+            // Rich windows in the center gap; dimmer/sparser behind the spider-web lettering so webs stay crisp
+            const wStepX = isNarrow ? 4.5 : 5.6;
+            const wStepY = isNarrow ? 5.2 : 6.4;
+            const winW = isNarrow ? 1.7 : 2.3;
+            const winH = isNarrow ? 2.1 : 2.7;
+            const prob = inCenter ? (isBack ? 0.30 : 0.42) : (isBack ? 0.12 : 0.19);
+            const alphaMult = inCenter ? (isBack ? 0.58 : 0.95) : (isBack ? 0.28 : 0.38);
+
+            for (let wy = topY + 7; wy < horizonY - 5; wy += wStepY) {
+              if (lRng() >= 0.85) continue;
+              for (let wx = x + 3.5; wx < x + bw - 4; wx += wStepX) {
+                if (lRng() < prob) {
+                  const a = (0.28 + lRng() * 0.48) * alphaMult;
+                  c.fillStyle = lRng() < 0.74
+                    ? `rgba(255, 208, 128, ${a.toFixed(2)})`
+                    : `rgba(186, 222, 255, ${(a * 0.82).toFixed(2)})`;
+                  c.fillRect(wx, wy, winW, winH);
+                }
+              }
+            }
+
+            // Subtle roofline rim highlight (skip on sloped tops)
+            if (crownRoll < 0.42 || crownRoll >= 0.68) {
+              c.strokeStyle = isBack ? 'rgba(130, 162, 210, 0.08)' : 'rgba(155, 186, 230, 0.11)';
+              c.lineWidth = 1;
+              c.beginPath();
+              c.moveTo(x + 0.5, topY + 0.5);
+              c.lineTo(x + bw - 0.5, topY + 0.5);
+              c.stroke();
             }
           }
         }
+
+        drawSkylineLayer(3031, true);
+        drawSkylineLayer(3030, false);
+
+        // Shoreline lights glittering along horizon
         for (let x = 0; x < W; x += 3 + rng() * 4) {
           c.fillStyle = rng() < 0.75
             ? `rgba(255, 200, 112, ${0.46 + rng() * 0.46})`
             : `rgba(255, 245, 224, ${0.62 + rng() * 0.34})`;
           c.fillRect(x, horizonY - 2 - rng() * 2.5, 2.0, 1.8);
         }
-
         // 2. Gothic Twin-Arch Suspension Bridges with Authentic Hand-Slung Webs
         function drawBridge(tx, sideDir, outerEdge, innerEnd, labelText, seed) {
           const topY = horizonY - bridgeTowerH;
