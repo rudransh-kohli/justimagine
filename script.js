@@ -1589,7 +1589,7 @@
       return { scene, camera, uniforms, update, refreshForUTargets: () => {} };
     }
     /* =====================================================================
-       WORLD 2: THE FIREWORKS (Hero Burst + 6 Surrounding Fireworks!)
+       WORLD 2: THE FIREWORKS (Wide Sky, 5-Burst Text, Zero Grey Trail, TASM2 Bridges)
        ===================================================================== */
     function buildFireworksEngine() {
       const trailC = document.createElement('canvas');
@@ -1598,38 +1598,54 @@
       const glowCtx = glowC.getContext('2d');
       const cityC = document.createElement('canvas');
       const cityCtx = cityC.getContext('2d');
+      const webGlowC = document.createElement('canvas');
+      const webGlowCtx = webGlowC.getContext('2d');
       const frameC = document.createElement('canvas');
       const frameCtx = frameC.getContext('2d');
 
-      let horizonY = H * 0.73;
+      let horizonY = Math.round(H * 0.72);
+      let bridgeTowerH = 150;
       let rockets = [];
       let sparks = [];
       let willows = [];
       let textSparks = [];
       let textPts = [];
       let skyFlash = 0;
-      let heroFired = false;
+      let textWaveFired = [];
       let surroundFired = [];
 
+      const TEXT_WAVE = [
+        { t: 0.44, xf: 0.16, yf: 0.28, isHero: false, color: '#ffdf9a' },
+        { t: 0.50, xf: 0.33, yf: 0.24, isHero: false, color: '#fff2cc' },
+        { t: 0.40, xf: 0.50, yf: 0.27, isHero: true,  color: '#ffe2a0' },
+        { t: 0.52, xf: 0.67, yf: 0.24, isHero: false, color: '#fff2cc' },
+        { t: 0.46, xf: 0.84, yf: 0.28, isHero: false, color: '#ffdf9a' }
+      ];
+
       const SURROUND_WAVE = [
-        { t: 1.05, xf: 0.22, yf: 0.28, color: '#ff5c8a', sec: '#ffd280', kind: 'peony' },
-        { t: 1.32, xf: 0.78, yf: 0.27, color: '#58b8ff', sec: '#d6f4ff', kind: 'chrysanthemum' },
-        { t: 1.65, xf: 0.14, yf: 0.42, color: '#46ff9a', sec: '#fff4a8', kind: 'peony' },
-        { t: 1.92, xf: 0.86, yf: 0.41, color: '#ffbe48', sec: '#fff2c4', kind: 'willow' },
-        { t: 2.28, xf: 0.34, yf: 0.19, color: '#c87aff', sec: '#80f4ff', kind: 'peony' },
-        { t: 2.58, xf: 0.66, yf: 0.20, color: '#ff7a45', sec: '#ffe89e', kind: 'chrysanthemum' },
-        { t: 7.40, xf: 0.24, yf: 0.30, color: '#ffd080', sec: '#fff7d6', kind: 'willow' },
-        { t: 10.6, xf: 0.76, yf: 0.29, color: '#ffaa96', sec: '#fff0c8', kind: 'peony' }
+        { t: 1.95, xf: 0.10, yf: 0.36, color: '#ff4f86', sec: '#ffd98c', kind: 'peony' },
+        { t: 2.15, xf: 0.90, yf: 0.35, color: '#4cb8ff', sec: '#dcf7ff', kind: 'chrysanthemum' },
+        { t: 2.48, xf: 0.24, yf: 0.17, color: '#48ff9c', sec: '#fff4ad', kind: 'peony' },
+        { t: 2.72, xf: 0.76, yf: 0.18, color: '#ffba44', sec: '#fff4cc', kind: 'willow' },
+        { t: 3.12, xf: 0.40, yf: 0.42, color: '#cb75ff', sec: '#82f6ff', kind: 'peony' },
+        { t: 3.40, xf: 0.61, yf: 0.41, color: '#ff7340', sec: '#ffe9a3', kind: 'chrysanthemum' },
+        { t: 6.90, xf: 0.18, yf: 0.27, color: '#ffcf7a', sec: '#fff8db', kind: 'willow' },
+        { t: 9.45, xf: 0.82, yf: 0.26, color: '#ff96a8', sec: '#fff2ce', kind: 'chrysanthemum' },
+        { t: 12.1, xf: 0.30, yf: 0.30, color: '#6ee2ff', sec: '#ffffff', kind: 'peony' }
       ];
 
       function resize() {
         if (!fwCanvas || !fwCtx) return;
-        horizonY = Math.round(H * 0.73);
-        fwCanvas.width = trailC.width = cityC.width = frameC.width = Math.max(1, Math.round(W * DPR));
-        fwCanvas.height = trailC.height = cityC.height = frameC.height = Math.max(1, Math.round(H * DPR));
+        horizonY = Math.round(H * 0.72);
+        const isNarrow = W / H < 0.78;
+        bridgeTowerH = Math.round(clamp(H * (isNarrow ? 0.20 : 0.22), isNarrow ? 118 : 138, 198));
+
+        fwCanvas.width = trailC.width = cityC.width = webGlowC.width = frameC.width = Math.max(1, Math.round(W * DPR));
+        fwCanvas.height = trailC.height = cityC.height = webGlowC.height = frameC.height = Math.max(1, Math.round(H * DPR));
         fwCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
         trailCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
         cityCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        webGlowCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
         frameCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
         glowC.width = Math.max(64, Math.round(W * 0.25));
@@ -1641,124 +1657,381 @@
 
       function refreshText() {
         const isNarrow = W / H < 0.78;
-        const maxW = isNarrow ? W * 0.88 : Math.min(820, W * 0.72);
-        const maxH = isNarrow ? 98 : 138;
+        const maxW = isNarrow ? W * 0.92 : Math.min(1080, W * 0.82);
+        const maxH = isNarrow ? 92 : 136;
         textPts = sampleScriptPoints('i wanna be urs', maxW, maxH, 3).pts;
+      }
+
+      function weaveWebLetters(baseCtx, litCtx, text, xStart, xEnd, cableYAtX, deckY, seed) {
+        const spanW = Math.max(40, Math.round(xEnd - xStart));
+        const maxH = 148;
+        const maskC = document.createElement('canvas');
+        maskC.width = spanW;
+        maskC.height = maxH;
+        const mCtx = maskC.getContext('2d');
+
+        // Tall condensed serif uppercase matching the Brooklyn Bridge TASM2 shot
+        let fontPx = Math.round(clamp(maxH * 0.95, 76, 138));
+        mCtx.font = `700 ${fontPx}px Georgia, "Times New Roman", serif`;
+        let rawW = mCtx.measureText(text).width;
+        if (rawW <= 1) rawW = spanW;
+        const stretchX = clamp((spanW * 0.96) / rawW, 0.36, 1.35);
+
+        mCtx.save();
+        mCtx.translate(spanW * 0.5, maxH * 0.5);
+        mCtx.scale(stretchX, 1.18);
+        mCtx.fillStyle = '#ffffff';
+        mCtx.textAlign = 'center';
+        mCtx.textBaseline = 'middle';
+        mCtx.fillText(text, 0, 2);
+        mCtx.restore();
+
+        const img = mCtx.getImageData(0, 0, spanW, maxH).data;
+        const stepX = Math.max(2, Math.round(spanW / 120));
+        const stepY = 3;
+        const rng = createRng(seed);
+        const edgePts = [];
+        const allPts = [];
+
+        // Find tight vertical bounds of rendered glyph pixels so letters fill cable-to-deck height
+        let minMaskY = maxH;
+        let maxMaskY = 0;
+        for (let y = 0; y < maxH; y += 2) {
+          for (let x = 0; x < spanW; x += 2) {
+            if (img[(y * spanW + x) * 4 + 3] > 115) {
+              if (y < minMaskY) minMaskY = y;
+              if (y > maxMaskY) maxMaskY = y;
+            }
+          }
+        }
+        const maskSpanY = Math.max(20, maxMaskY - minMaskY);
+
+        for (let y = minMaskY; y <= maxMaskY; y += stepY) {
+          const vNorm = (y - minMaskY) / maskSpanY; // 0 = top under main cable, 1 = bottom above deck
+          for (let x = 0; x < spanW; x += stepX) {
+            const a = img[(y * spanW + x) * 4 + 3];
+            if (a > 115) {
+              const worldX = xStart + x;
+              const topY = cableYAtX(worldX) + 5;
+              const botY = deckY - 6;
+              const wy = lerp(topY, botY, vNorm) + (rng() - 0.5) * 1.4;
+              const wx = worldX + (rng() - 0.5) * 1.4;
+
+              const leftA = x >= stepX ? img[(y * spanW + (x - stepX)) * 4 + 3] : 0;
+              const rightA = x + stepX < spanW ? img[(y * spanW + (x + stepX)) * 4 + 3] : 0;
+              const upA = y >= stepY ? img[((y - stepY) * spanW + x) * 4 + 3] : 0;
+              const dnA = y + stepY < maxH ? img[((y + stepY) * spanW + x) * 4 + 3] : 0;
+              const isEdge = leftA <= 115 || rightA <= 115 || upA <= 115 || dnA <= 115;
+
+              const pt = { x: wx, y: wy, isEdge, v: vNorm };
+              allPts.push(pt);
+              if (isEdge) edgePts.push(pt);
+            }
+          }
+        }
+
+        function drawSilkPass(ctx, strandCol, edgeCol, nodeCol, glowBoost) {
+          ctx.save();
+          ctx.lineCap = 'round';
+
+          // Subtle silk guy-threads attaching letter tops to main cable & bottoms toward deck
+          ctx.strokeStyle = strandCol;
+          ctx.lineWidth = glowBoost ? 0.9 : 0.65;
+          ctx.beginPath();
+          for (let i = 0; i < edgePts.length; i += 6) {
+            const p = edgePts[i];
+            if (p.v < 0.12 && rng() < 0.55) {
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x + (rng() - 0.5) * 8, cableYAtX(p.x) + 1);
+            } else if (p.v > 0.88 && rng() < 0.42) {
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p.x + (rng() - 0.5) * 10, deckY - 1);
+            }
+          }
+          ctx.stroke();
+
+          // Crisscrossing interior spider-web lattice (creates organic matted web look)
+          ctx.strokeStyle = strandCol;
+          ctx.lineWidth = glowBoost ? 0.85 : 0.68;
+          ctx.beginPath();
+          const maxLinks = Math.min(allPts.length, 1500);
+          for (let i = 0; i < maxLinks; i++) {
+            const p1 = allPts[Math.floor((i * allPts.length) / maxLinks)];
+            const probes = 3;
+            for (let k = 0; k < probes; k++) {
+              const p2 = allPts[Math.min(allPts.length - 1, Math.max(0, Math.floor(i * allPts.length / maxLinks) + Math.floor((rng() - 0.5) * 44)))];
+              const dx = p2.x - p1.x;
+              const dy = p2.y - p1.y;
+              const d2 = dx * dx + dy * dy;
+              if (d2 > 8 && d2 < 240) {
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+              }
+            }
+          }
+          ctx.stroke();
+
+          // Crisp lacy double-contour silk outline wrapping each letter stroke
+          ctx.strokeStyle = edgeCol;
+          ctx.lineWidth = glowBoost ? 1.3 : 1.05;
+          ctx.beginPath();
+          for (let i = 0; i < edgePts.length; i++) {
+            const p1 = edgePts[i];
+            for (let k = 0; k < 2; k++) {
+              const j = i + 1 + Math.floor(rng() * 14);
+              if (j >= edgePts.length) continue;
+              const p2 = edgePts[j];
+              const dx = p2.x - p1.x;
+              const dy = p2.y - p1.y;
+              if (dx * dx + dy * dy < 120) {
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+              }
+            }
+          }
+          ctx.stroke();
+
+          // Gossamer web knot highlights so letters gleam clearly against dark night sky
+          ctx.fillStyle = nodeCol;
+          for (let i = 0; i < allPts.length; i += 2) {
+            const p = allPts[i];
+            const r = p.isEdge ? 0.95 + rng() * 0.55 : 0.6 + rng() * 0.45;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Base ambient moonlight-silver silk baked into city layer
+        drawSilkPass(
+          baseCtx,
+          'rgba(218, 224, 232, 0.36)',
+          'rgba(236, 240, 246, 0.62)',
+          'rgba(245, 246, 250, 0.52)',
+          false
+        );
+
+        // Warm champagne-lit pass blended dynamically over fireworks sky flashes
+        drawSilkPass(
+          litCtx,
+          'rgba(255, 222, 168, 0.55)',
+          'rgba(255, 236, 198, 0.85)',
+          'rgba(255, 248, 224, 0.80)',
+          true
+        );
       }
 
       function bakeCityAndBridges() {
         const c = cityCtx;
         c.clearRect(0, 0, W, H);
+        webGlowCtx.clearRect(0, 0, W, H);
         const rng = createRng(3030);
+        const isNarrow = W / H < 0.78;
+        const deckY = horizonY - 26;
 
-        for (let x = -10; x < W + 20; x += 18 + rng() * 14) {
-          const bw = 16 + rng() * 26;
-          const bh = 22 + rng() * 58;
-          c.fillStyle = '#070b14';
+        // 1. Distant city skyline concentrated in the center gap & low silhouette behind spans
+        const midL = isNarrow ? W * 0.32 : W * 0.34;
+        const midR = isNarrow ? W * 0.68 : W * 0.66;
+        for (let x = -10; x < W + 20; x += 16 + rng() * 14) {
+          const inCenter = x > midL && x < midR;
+          const bw = 13 + rng() * 22;
+          const centerPeak = inCenter ? 1 - Math.abs((x - W * 0.5) / (W * 0.22)) : 0;
+          const bh = inCenter
+            ? 24 + Math.max(0, centerPeak) * (44 + rng() * 42) + (rng() < 0.14 ? 26 : 0)
+            : 12 + rng() * 26;
+          c.fillStyle = inCenter ? '#050811' : '#060a14';
           c.fillRect(x, horizonY - bh, bw, bh + 2);
-          for (let wy = horizonY - bh + 5; wy < horizonY - 4; wy += 6) {
-            for (let wx = x + 3; wx < x + bw - 3; wx += 5) {
-              if (rng() < 0.34) {
-                c.fillStyle = rng() < 0.72
-                  ? `rgba(255, 206, 128, ${0.28 + rng() * 0.42})`
-                  : `rgba(190, 224, 255, ${0.22 + rng() * 0.3})`;
-                c.fillRect(wx, wy, 2, 2.5);
-              }
-            }
-          }
-        }
-
-        const midL = W * 0.28;
-        const midR = W * 0.72;
-        for (let x = midL; x < midR; x += 11 + rng() * 14) {
-          const distCenter = 1 - Math.abs((x - W * 0.5) / (W * 0.28));
-          const bw = 12 + rng() * 22;
-          const bh = 26 + distCenter * (38 + rng() * 48) + (rng() < 0.14 ? 32 : 0);
-          c.fillStyle = '#04060b';
-          c.fillRect(x, horizonY - bh, bw, bh + 2);
-          if (rng() < 0.35) {
+          if (inCenter && rng() < 0.32) {
             c.fillRect(x + bw * 0.22, horizonY - bh - 12, bw * 0.56, 12);
-            c.fillRect(x + bw * 0.46, horizonY - bh - 26, 2, 16);
+            c.fillRect(x + bw * 0.46, horizonY - bh - 24, 2, 14);
           }
-          for (let wy = horizonY - bh + 4; wy < horizonY - 5; wy += 5) {
-            for (let wx = x + 2; wx < x + bw - 2; wx += 4) {
-              if (rng() < 0.45) {
+          for (let wy = horizonY - bh + 5; wy < horizonY - 4; wy += 5) {
+            for (let wx = x + 3; wx < x + bw - 3; wx += 4.5) {
+              if (rng() < (inCenter ? 0.42 : 0.26)) {
                 c.fillStyle = rng() < 0.76
-                  ? `rgba(255, 212, 132, ${0.42 + rng() * 0.52})`
-                  : `rgba(218, 238, 255, ${0.32 + rng() * 0.45})`;
+                  ? `rgba(255, 208, 128, ${0.32 + rng() * 0.45})`
+                  : `rgba(195, 226, 255, ${0.24 + rng() * 0.32})`;
                 c.fillRect(wx, wy, 1.8, 2.2);
               }
             }
           }
         }
 
+        // Shoreline lights glittering along horizon
         for (let x = 0; x < W; x += 3 + rng() * 4) {
           c.fillStyle = rng() < 0.75
-            ? `rgba(255, 200, 112, ${0.5 + rng() * 0.48})`
-            : `rgba(255, 245, 224, ${0.65 + rng() * 0.35})`;
-          const h = 1.5 + (rng() < 0.18 ? 2 : 0);
-          c.fillRect(x, horizonY - h - rng() * 2.5, 2.2, h);
+            ? `rgba(255, 200, 112, ${0.46 + rng() * 0.46})`
+            : `rgba(255, 245, 224, ${0.62 + rng() * 0.34})`;
+          c.fillRect(x, horizonY - 2 - rng() * 2.5, 2.0, 1.8);
         }
 
-        function drawBridge(tx, spanStart, spanEnd) {
-          const towerH = Math.min(110, Math.max(76, H * 0.14));
-          const deckY = horizonY - 22;
-          const topY = horizonY - towerH;
+        // 2. Gothic Twin-Arch Brooklyn-Style Suspension Bridges with Woven Spider-Web Text
+        function drawBridge(tx, sideDir, outerEdge, innerEnd, labelText, seed) {
+          const topY = horizonY - bridgeTowerH;
+          const tw = isNarrow ? 26 : 38;
+          const saddleX = tx;
+          const saddleY = topY + 12;
 
-          c.strokeStyle = 'rgba(205, 220, 242, 0.45)';
-          c.lineWidth = 1.25;
+          // Smooth parabolic main suspension cable curve along outer span
+          const cableY = (x) => {
+            const dist = Math.abs(x - saddleX);
+            const maxSpan = Math.max(80, Math.abs(outerEdge - saddleX));
+            const u = clamp(dist / maxSpan, 0, 1);
+            return lerp(saddleY, deckY - 18, Math.pow(u, 1.55));
+          };
+
+          const innerCableY = (x) => {
+            const dist = Math.abs(x - saddleX);
+            const maxSpan = Math.max(40, Math.abs(innerEnd - saddleX));
+            const u = clamp(dist / maxSpan, 0, 1);
+            return lerp(saddleY, deckY - 4, Math.pow(u, 1.35));
+          };
+
+          const webLeft = sideDir < 0 ? Math.max(6, W * 0.02) : tx + tw * 0.65 + (isNarrow ? 6 : 12);
+          const webRight = sideDir < 0 ? tx - tw * 0.65 - (isNarrow ? 6 : 12) : Math.min(W - 6, W * 0.98);
+
+          // Vertical suspender cables behind/around the web lettering
+          c.strokeStyle = 'rgba(190, 206, 226, 0.28)';
+          c.lineWidth = 0.75;
+          const suspStep = isNarrow ? 5 : 6;
           c.beginPath();
-          c.moveTo(spanStart, deckY + 6);
-          c.quadraticCurveTo((spanStart + tx) * 0.5, deckY - 12, tx, topY + 6);
-          c.quadraticCurveTo((tx + spanEnd) * 0.5, deckY - 8, spanEnd, deckY + 6);
-          c.stroke();
-
-          c.strokeStyle = 'rgba(255, 226, 175, 0.32)';
-          c.beginPath();
-          c.moveTo(spanStart, deckY + 8);
-          c.quadraticCurveTo((spanStart + tx) * 0.5, deckY - 8, tx + 6, topY + 8);
-          c.quadraticCurveTo((tx + spanEnd) * 0.5, deckY - 5, spanEnd, deckY + 8);
-          c.stroke();
-
-          c.strokeStyle = 'rgba(195, 212, 236, 0.22)';
-          c.lineWidth = 0.7;
-          for (let x = spanStart + 6; x < spanEnd - 4; x += 6) {
-            const cy = x < tx
-              ? lerp(deckY + 6, topY + 6, Math.pow((x - spanStart) / (tx - spanStart), 1.9))
-              : lerp(topY + 6, deckY + 6, Math.pow((x - tx) / (spanEnd - tx), 0.58));
-            c.beginPath();
-            c.moveTo(x, cy);
+          const minOut = Math.min(outerEdge, tx);
+          const maxOut = Math.max(outerEdge, tx);
+          for (let x = minOut; x <= maxOut; x += suspStep) {
+            if (Math.abs(x - tx) < tw * 0.45) continue;
+            c.moveTo(x, cableY(x));
             c.lineTo(x, deckY);
-            c.stroke();
           }
+          const minIn = Math.min(innerEnd, tx);
+          const maxIn = Math.max(innerEnd, tx);
+          for (let x = minIn; x <= maxIn; x += suspStep + 1) {
+            if (Math.abs(x - tx) < tw * 0.45) continue;
+            c.moveTo(x, innerCableY(x));
+            c.lineTo(x, deckY);
+          }
+          c.stroke();
 
+          // Diagonal iconic Brooklyn Bridge stay cables fanning from tower saddle
+          c.strokeStyle = 'rgba(182, 198, 218, 0.16)';
+          c.lineWidth = 0.65;
+          c.beginPath();
+          for (let k = 1; k <= 7; k++) {
+            const targetX = tx + sideDir * (tw * 0.8 + k * ((maxOut - minOut) / 9));
+            c.moveTo(saddleX, saddleY + 2);
+            c.lineTo(targetX, deckY);
+          }
+          c.stroke();
+
+          // Weave spider-web text inside the long cable-to-deck envelope!
+          weaveWebLetters(c, webGlowCtx, labelText, webLeft, webRight, cableY, deckY, seed);
+
+          // Foreground pair of thick catenary main suspension cables
+          [0, 4.5].forEach((off, idx) => {
+            c.strokeStyle = idx === 0 ? 'rgba(218, 226, 238, 0.78)' : 'rgba(162, 178, 200, 0.42)';
+            c.lineWidth = idx === 0 ? 2.2 : 1.3;
+            c.beginPath();
+            for (let x = minOut; x <= maxOut; x += 6) {
+              const y = cableY(x) + off;
+              if (x === minOut) c.moveTo(x, y);
+              else c.lineTo(x, y);
+            }
+            c.stroke();
+
+            c.beginPath();
+            for (let x = minIn; x <= maxIn; x += 6) {
+              const y = innerCableY(x) + off * 0.8;
+              if (x === minIn) c.moveTo(x, y);
+              else c.lineTo(x, y);
+            }
+            c.stroke();
+          });
+
+          // Horizontal steel bridge deck + glowing warm roadway lamps
+          const deckMin = Math.min(outerEdge, innerEnd);
+          const deckMax = Math.max(outerEdge, innerEnd);
           c.fillStyle = '#070a12';
-          c.fillRect(spanStart, deckY, spanEnd - spanStart, 4);
-          for (let x = spanStart; x < spanEnd; x += 7) {
-            const lg = c.createRadialGradient(x, deckY, 0, x, deckY, 5);
-            lg.addColorStop(0, 'rgba(255, 240, 198, 0.95)');
-            lg.addColorStop(0.45, 'rgba(255, 190, 96, 0.38)');
+          c.fillRect(deckMin, deckY, deckMax - deckMin, 5.5);
+          c.fillStyle = '#0b101d';
+          c.fillRect(deckMin, deckY - 2, deckMax - deckMin, 2);
+
+          for (let x = deckMin + 4; x < deckMax - 4; x += 8) {
+            const lg = c.createRadialGradient(x, deckY + 1, 0, x, deckY + 1, 5.5);
+            lg.addColorStop(0, 'rgba(255, 240, 202, 0.96)');
+            lg.addColorStop(0.45, 'rgba(255, 192, 102, 0.36)');
             lg.addColorStop(1, 'rgba(0,0,0,0)');
             c.fillStyle = lg;
             c.beginPath();
-            c.arc(x, deckY, 5, 0, Math.PI * 2);
+            c.arc(x, deckY + 1, 5.5, 0, Math.PI * 2);
             c.fill();
           }
 
-          c.fillStyle = '#0a0f1a';
-          c.fillRect(tx - 7, topY, 3.8, towerH);
-          c.fillRect(tx + 3.2, topY, 3.8, towerH);
-          [0.12, 0.32, 0.56, 0.78].forEach((f) => {
-            c.fillRect(tx - 7, topY + towerH * f, 14, 2.5);
+          // Massive gothic double-arch stone Brooklyn Bridge tower
+          const pierW = tw * 0.24;
+          const archTop = topY + bridgeTowerH * 0.14;
+          const archBot = deckY - 4;
+          const archH = Math.max(24, archBot - archTop);
+
+          c.fillStyle = '#0e131e';
+          // Outer vertical stone buttresses
+          c.fillRect(tx - tw * 0.5, topY + 8, pierW, horizonY - topY - 8);
+          c.fillRect(tx + tw * 0.5 - pierW, topY + 8, pierW, horizonY - topY - 8);
+          // Central vertical mullion pier between twin gothic arches
+          c.fillRect(tx - pierW * 0.42, topY + 8, pierW * 0.84, horizonY - topY - 8);
+          // Solid lower masonry base beneath deck
+          c.fillRect(tx - tw * 0.54, deckY - 2, tw * 1.08, horizonY - deckY + 4);
+          // Upper header beam above twin arches + stepped cornice crown
+          c.fillRect(tx - tw * 0.52, topY + 6, tw * 1.04, bridgeTowerH * 0.14);
+          c.fillRect(tx - tw * 0.58, topY + 2, tw * 1.16, 6);
+          c.fillRect(tx - tw * 0.5, topY - 2, tw, 4);
+
+          // Gothic pointed arch shoulders framing the two sky cutouts
+          c.fillStyle = '#0e131e';
+          [-1, 1].forEach((s) => {
+            const cx = tx + s * tw * 0.21;
+            const innerW = tw * 0.24;
+            c.beginPath();
+            c.moveTo(cx - innerW * 0.5, archTop);
+            c.lineTo(cx + innerW * 0.5, archTop);
+            c.lineTo(cx + innerW * 0.5, archTop + archH * 0.28);
+            c.quadraticCurveTo(cx + innerW * 0.2, archTop + archH * 0.04, cx, archTop + 2);
+            c.quadraticCurveTo(cx - innerW * 0.2, archTop + archH * 0.04, cx - innerW * 0.5, archTop + archH * 0.28);
+            c.closePath();
+            c.fill();
           });
-          c.fillStyle = 'rgba(255, 70, 62, 0.95)';
+
+          // Subtle stone edge moonlight highlight
+          c.strokeStyle = 'rgba(186, 202, 224, 0.24)';
+          c.lineWidth = 1.0;
+          c.strokeRect(tx - tw * 0.5, topY + 8, tw, deckY - topY - 10);
+
+          // Flagpole + tiny waving flag / red aircraft warning beacon atop tower
+          c.strokeStyle = 'rgba(185, 198, 214, 0.65)';
+          c.lineWidth = 1.1;
           c.beginPath();
-          c.arc(tx - 5, topY - 1, 1.8, 0, Math.PI * 2);
-          c.arc(tx + 5, topY - 1, 1.8, 0, Math.PI * 2);
+          c.moveTo(tx, topY - 2);
+          c.lineTo(tx, topY - 18);
+          c.stroke();
+
+          c.fillStyle = 'rgba(195, 58, 66, 0.85)';
+          c.beginPath();
+          c.moveTo(tx, topY - 17);
+          c.lineTo(tx + 9, topY - 15);
+          c.lineTo(tx + 7, topY - 11);
+          c.lineTo(tx, topY - 12);
+          c.closePath();
+          c.fill();
+
+          c.fillStyle = 'rgba(255, 76, 68, 0.96)';
+          c.beginPath();
+          c.arc(tx, topY - 18, 1.8, 0, Math.PI * 2);
           c.fill();
         }
-        drawBridge(W * 0.21, -10, W * 0.45);
-        drawBridge(W * 0.79, W * 0.55, W + 10);
+
+        const txL = isNarrow ? W * 0.435 : W * 0.375;
+        const txR = isNarrow ? W * 0.565 : W * 0.625;
+        drawBridge(txL, -1, -10, isNarrow ? W * 0.50 : W * 0.485, 'I LOVE U', 4109);
+        drawBridge(txR, 1, W + 10, isNarrow ? W * 0.50 : W * 0.515, 'PRISHA', 7312);
       }
 
       function reset() {
@@ -1767,148 +2040,187 @@
         willows = [];
         textSparks = [];
         skyFlash = 0;
-        heroFired = false;
+        textWaveFired = TEXT_WAVE.map(() => false);
         surroundFired = SURROUND_WAVE.map(() => false);
         trailCtx.clearRect(0, 0, W, H);
       }
 
-      function launchRocket(x, targetY, isHero, spec) {
+      function launchRocket(x, targetY, spec) {
         const dist = Math.max(110, horizonY - targetY);
         rockets.push({
           x,
           y: horizonY - 10,
-          vx: (Math.random() - 0.5) * 14,
-          vy: -Math.sqrt(2 * 165 * dist) * 0.96,
+          vx: (Math.random() - 0.5) * 12,
+          vy: -Math.sqrt(2 * 168 * dist) * 0.98,
           targetY,
-          isHero,
-          spec: spec || null
+          spec,
+          trail: [{ x, y: horizonY - 10 }]
         });
       }
 
-      function triggerHeroBurst(cx, cy) {
-        skyFlash = 0.85;
-        const ringCount = IS_MOBILE ? 120 : 190;
+      function pushTrail(p, maxLen) {
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > maxLen) p.trail.shift();
+      }
+
+      function spawnTextSlice(cx, cy, waveIdx) {
+        const totalBursts = TEXT_WAVE.length;
+        const targetCap = IS_MOBILE ? 760 : 1200;
+        const step = textPts.length > targetCap ? Math.ceil(textPts.length / targetCap) : 1;
+        const textCenterY = clamp(H * 0.25, IS_MOBILE ? 92 : 86, Math.max(100, horizonY - bridgeTowerH - 58));
+
+        for (let i = 0; i < textPts.length; i += step) {
+          const pt = textPts[i];
+          const tx = W * 0.5 + pt.x;
+          // Assign each text pixel geographically to the closest of the 5 bursting rockets
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let b = 0; b < totalBursts; b++) {
+            const d = Math.abs(tx - W * TEXT_WAVE[b].xf);
+            if (d < bestDist) { bestDist = d; bestIdx = b; }
+          }
+          if (bestIdx !== waveIdx) continue;
+
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 115 + Math.random() * 215;
+          textSparks.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 20,
+            tx,
+            ty: textCenterY + pt.y,
+            born: state.worldTime,
+            fallRate: 18 + Math.random() * 34,
+            phase: Math.random() * Math.PI * 2,
+            color: Math.random() > 0.30 ? '#ffe19c' : '#ffffff',
+            size: 1.45 + Math.random() * 0.95,
+            trail: [{ x: cx, y: cy }]
+          });
+        }
+      }
+
+      function triggerTextBurst(cx, cy, spec, waveIdx) {
+        const isHero = !!spec.isHero;
+        skyFlash = Math.max(skyFlash, isHero ? 0.90 : 0.45);
+
+        // Wide spherical gold-white burst shell for each of the 5 fireworks
+        const ringCount = isHero ? (IS_MOBILE ? 120 : 180) : (IS_MOBILE ? 46 : 74);
+        const speedScale = isHero ? (IS_MOBILE ? 240 : 345) : (IS_MOBILE ? 145 : 210);
         for (let i = 0; i < ringCount; i++) {
           const phi = Math.acos(1 - 2 * ((i + 0.5) / ringCount));
           const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-          const spd = (IS_MOBILE ? 175 : 230) * (0.86 + Math.random() * 0.26);
+          const spd = speedScale * (0.82 + Math.random() * 0.32);
           sparks.push({
             x: cx, y: cy,
             vx: Math.sin(phi) * Math.cos(theta) * spd,
-            vy: Math.cos(phi) * spd * 0.88 - 18,
-            life: 0, maxLife: 2.3 + Math.random() * 0.8,
-            drag: 0.935, gravity: 55,
-            color: Math.random() > 0.25 ? '#ffe1a1' : '#ffffff',
-            size: 1.8 + Math.random() * 1.1,
-            strobe: Math.random() < 0.35
+            vy: Math.cos(phi) * spd * 0.86 - 16,
+            life: 0, maxLife: (isHero ? 2.5 : 1.8) + Math.random() * 0.75,
+            drag: 0.952, gravity: 52,
+            color: Math.random() > 0.28 ? spec.color : '#ffffff',
+            size: (isHero ? 2.0 : 1.65) + Math.random() * 1.0,
+            strobe: Math.random() < 0.38,
+            trail: [{ x: cx, y: cy }]
           });
         }
 
-        const jewelColors = ['#46ff9a', '#4ea8ff', '#ff527a', '#ffb838', '#c870ff', '#48f5ff', '#ff6438', '#e6ff64', '#ff70c8'];
-        for (let s = 0; s < 9; s++) {
-          const ang = (s / 9) * Math.PI * 2 + 0.25;
-          const r = (IS_MOBILE ? 36 : 56) * (0.55 + Math.random() * 0.65);
-          const sx = cx + Math.cos(ang) * r;
-          const sy = cy + Math.sin(ang) * r * 0.78;
-          const col = jewelColors[s];
-          const subN = IS_MOBILE ? 36 : 52;
-          for (let k = 0; k < subN; k++) {
-            const ka = (k / subN) * Math.PI * 2 + Math.random() * 0.1;
-            const ks = 48 + Math.random() * 72;
-            sparks.push({
-              x: sx, y: sy,
-              vx: Math.cos(ka) * ks,
-              vy: Math.sin(ka) * ks,
-              life: -(0.06 + s * 0.03),
-              maxLife: 1.6 + Math.random() * 0.65,
-              drag: 0.92, gravity: 38,
-              color: col, size: 1.65 + Math.random() * 0.9, strobe: true
+        if (isHero) {
+          // Wide jewel-toned peony sub-bursts across the central sky
+          const jewelColors = ['#46ff9a', '#4ea8ff', '#ff527a', '#ffb838', '#c870ff', '#48f5ff', '#ff6438', '#e6ff64', '#ff70c8'];
+          for (let s = 0; s < 9; s++) {
+            const ang = (s / 9) * Math.PI * 2 + 0.25;
+            const r = (IS_MOBILE ? 52 : 95) * (0.65 + Math.random() * 0.65);
+            const sx = cx + Math.cos(ang) * r;
+            const sy = cy + Math.sin(ang) * r * 0.74;
+            const col = jewelColors[s];
+            const subN = IS_MOBILE ? 34 : 52;
+            for (let k = 0; k < subN; k++) {
+              const ka = (k / subN) * Math.PI * 2 + Math.random() * 0.12;
+              const ks = (IS_MOBILE ? 64 : 96) + Math.random() * 88;
+              sparks.push({
+                x: sx, y: sy,
+                vx: Math.cos(ka) * ks,
+                vy: Math.sin(ka) * ks,
+                life: -(0.06 + s * 0.03),
+                maxLife: 1.7 + Math.random() * 0.7,
+                drag: 0.935, gravity: 40,
+                color: col, size: 1.7 + Math.random() * 0.9, strobe: true,
+                trail: [{ x: sx, y: sy }]
+              });
+            }
+          }
+
+          // Expansive sweeping golden weeping willow
+          const wCount = IS_MOBILE ? 95 : 150;
+          const wideSpread = Math.min(W * 0.44, IS_MOBILE ? 260 : 460);
+          for (let i = 0; i < wCount; i++) {
+            const ang = Math.PI * 0.05 + (i / (wCount - 1)) * Math.PI * 0.90;
+            willows.push({
+              x: cx, y: cy,
+              vx: Math.cos(ang) * wideSpread * (0.72 + Math.random() * 0.46),
+              vy: -Math.sin(ang) * (IS_MOBILE ? 130 : 210) * (0.70 + Math.random() * 0.40),
+              life: -0.22, maxLife: 6.2 + Math.random() * 2.6,
+              gravity: 56 + Math.random() * 18, drag: 0.955,
+              twinkle: Math.random() * 6.28,
+              trail: [{ x: cx, y: cy }]
             });
           }
         }
 
-        const wCount = IS_MOBILE ? 95 : 145;
-        for (let i = 0; i < wCount; i++) {
-          const ang = Math.PI * 0.06 + (i / (wCount - 1)) * Math.PI * 0.88;
-          willows.push({
-            x: cx, y: cy,
-            vx: Math.cos(ang) * (IS_MOBILE ? 185 : 275) * (0.7 + Math.random() * 0.45),
-            vy: -Math.sin(ang) * (IS_MOBILE ? 110 : 155) * (0.72 + Math.random() * 0.35),
-            life: -0.25, maxLife: 9.5 + Math.random() * 3.8,
-            gravity: 56 + Math.random() * 18, drag: 0.946,
-            twinkle: Math.random() * 6.28
-          });
-        }
-
-        const step = textPts.length > 900 ? Math.ceil(textPts.length / (IS_MOBILE ? 640 : 980)) : 1;
-        const textCenterY = Math.min(cy + 14, horizonY - 140);
-        textSparks = [];
-        for (let i = 0; i < textPts.length; i += step) {
-          const pt = textPts[i];
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 85 + Math.random() * 195;
-          textSparks.push({
-            x: cx, y: cy,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 20,
-            tx: W * 0.5 + pt.x,
-            ty: Math.max(IS_MOBILE ? 118 : 92, textCenterY) + pt.y,
-            born: state.worldTime,
-            fallRate: 18 + Math.random() * 34,
-            phase: Math.random() * Math.PI * 2,
-            color: Math.random() > 0.32 ? '#ffe099' : '#ffffff',
-            size: 1.4 + Math.random() * 0.95
-          });
-        }
+        // Feed this firework's slice of cursive sparks into "i wanna be urs"
+        spawnTextSlice(cx, cy, waveIdx);
       }
 
       function triggerAccentBurst(cx, cy, spec) {
-        skyFlash = Math.max(skyFlash, 0.38);
+        skyFlash = Math.max(skyFlash, 0.44);
         const col1 = (spec && spec.color) || '#ffca78';
         const col2 = (spec && spec.sec) || '#ffffff';
         const kind = (spec && spec.kind) || 'peony';
 
         if (kind === 'willow') {
-          const wn = IS_MOBILE ? 36 : 56;
+          const wn = IS_MOBILE ? 42 : 68;
           for (let i = 0; i < wn; i++) {
             const a = (i / wn) * Math.PI * 2 + (Math.random() - 0.5) * 0.1;
-            const spd = 75 + Math.random() * 95;
+            const spd = (IS_MOBILE ? 105 : 165) + Math.random() * 125;
             willows.push({
               x: cx, y: cy,
               vx: Math.cos(a) * spd,
               vy: Math.sin(a) * spd * 0.85,
-              life: 0, maxLife: 4.8 + Math.random() * 1.8,
-              gravity: 54 + Math.random() * 16, drag: 0.942,
-              twinkle: Math.random() * 6.28
+              life: 0, maxLife: 4.5 + Math.random() * 1.8,
+              gravity: 52 + Math.random() * 16, drag: 0.954,
+              twinkle: Math.random() * 6.28,
+              trail: [{ x: cx, y: cy }]
             });
           }
           return;
         }
 
-        const n = IS_MOBILE ? 52 : 84;
+        const n = IS_MOBILE ? 58 : 96;
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-          const spd = (kind === 'chrysanthemum' ? 88 : 66) + Math.random() * 112;
+          const spd = (kind === 'chrysanthemum' ? (IS_MOBILE ? 120 : 175) : (IS_MOBILE ? 95 : 145)) + Math.random() * 125;
           sparks.push({
             x: cx, y: cy,
             vx: Math.cos(a) * spd,
             vy: Math.sin(a) * spd,
-            life: 0, maxLife: (kind === 'chrysanthemum' ? 2.6 : 2.1) + Math.random() * 0.7,
-            drag: kind === 'chrysanthemum' ? 0.948 : 0.938,
+            life: 0, maxLife: (kind === 'chrysanthemum' ? 2.5 : 2.1) + Math.random() * 0.75,
+            drag: kind === 'chrysanthemum' ? 0.958 : 0.948,
             gravity: 46,
             color: i % 3 === 0 ? col2 : col1,
-            size: 1.55 + Math.random() * 0.95,
-            strobe: Math.random() < 0.42
+            size: 1.7 + Math.random() * 0.95,
+            strobe: Math.random() < 0.44,
+            trail: [{ x: cx, y: cy }]
           });
         }
         if (kind === 'chrysanthemum') {
-          for (let i = 0; i < 28; i++) {
-            const a = (i / 28) * Math.PI * 2;
-            const spd = 34 + Math.random() * 32;
+          for (let i = 0; i < 32; i++) {
+            const a = (i / 32) * Math.PI * 2;
+            const spd = 48 + Math.random() * 48;
             sparks.push({
               x: cx, y: cy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
-              life: -0.05, maxLife: 1.4, drag: 0.92, gravity: 28,
-              color: col2, size: 1.5, strobe: true
+              life: -0.05, maxLife: 1.5, drag: 0.935, gravity: 28,
+              color: col2, size: 1.55, strobe: true,
+              trail: [{ x: cx, y: cy }]
             });
           }
         }
@@ -1917,51 +2229,33 @@
       function draw(t, dt, visTime) {
         if (!fwCanvas || !fwCtx) return;
 
-        if (t > 0.42 && !heroFired) {
-          heroFired = true;
-          launchRocket(W * 0.5, H * (IS_MOBILE ? 0.31 : 0.29), true, null);
+        // 1. Launch 5 coordinated text-forming rockets fanned across the sky
+        for (let i = 0; i < TEXT_WAVE.length; i++) {
+          const tw = TEXT_WAVE[i];
+          if (t > tw.t && !textWaveFired[i]) {
+            textWaveFired[i] = true;
+            launchRocket(W * tw.xf, H * tw.yf, { type: 'text', idx: i, isHero: tw.isHero, color: tw.color });
+          }
         }
+        // 2. Launch wide surrounding colorful bursts
         for (let i = 0; i < SURROUND_WAVE.length; i++) {
           const sw = SURROUND_WAVE[i];
           if (t > sw.t && !surroundFired[i]) {
             surroundFired[i] = true;
-            launchRocket(W * sw.xf, H * sw.yf, false, sw);
+            launchRocket(W * sw.xf, H * sw.yf, { type: 'accent', ...sw });
           }
         }
 
+        // Advance simulation physics
         if (dt > 0) {
-          trailCtx.save();
-          trailCtx.globalCompositeOperation = 'destination-out';
-          trailCtx.fillStyle = `rgba(0,0,0,${clamp(dt * 3.8, 0.042, 0.22)})`;
-          trailCtx.fillRect(0, 0, W, H);
-          trailCtx.restore();
-
-          trailCtx.save();
-          trailCtx.globalCompositeOperation = 'lighter';
-
           for (let i = rockets.length - 1; i >= 0; i--) {
             const r = rockets[i];
-            const prevX = r.x;
-            const prevY = r.y;
             r.x += r.vx * dt;
             r.y += r.vy * dt;
-            r.vy += 165 * dt;
-
-            trailCtx.strokeStyle = 'rgba(255, 240, 198, 0.95)';
-            trailCtx.lineWidth = r.isHero ? 2.6 : 2.0;
-            trailCtx.beginPath();
-            trailCtx.moveTo(prevX, prevY);
-            trailCtx.lineTo(r.x, r.y);
-            trailCtx.stroke();
-
-            for (let e = 0; e < 2; e++) {
-              trailCtx.fillStyle = 'rgba(255, 206, 128, 0.9)';
-              trailCtx.beginPath();
-              trailCtx.arc(r.x + (Math.random() - 0.5) * 4, r.y + Math.random() * 8, 1.3, 0, Math.PI * 2);
-              trailCtx.fill();
-            }
+            r.vy += 168 * dt;
+            pushTrail(r, 15);
             if (r.y <= r.targetY || r.vy >= -12) {
-              if (r.isHero) triggerHeroBurst(r.x, r.y);
+              if (r.spec.type === 'text') triggerTextBurst(r.x, r.y, r.spec, r.spec.idx);
               else triggerAccentBurst(r.x, r.y, r.spec);
               rockets.splice(i, 1);
             }
@@ -1972,26 +2266,10 @@
             s.life += dt;
             if (s.life < 0) continue;
             if (s.life >= s.maxLife) { sparks.splice(i, 1); continue; }
-            const px = s.x;
-            const py = s.y;
             const damp = Math.pow(s.drag, dt * 60);
             s.vx *= damp; s.vy *= damp; s.vy += s.gravity * dt;
             s.x += s.vx * dt; s.y += s.vy * dt;
-            const u = 1 - s.life / s.maxLife;
-            const twinkle = s.strobe && Math.sin(visTime * 28 + i) > 0.35 ? 1.4 : 1.0;
-            trailCtx.globalAlpha = clamp(u * twinkle, 0, 1);
-            trailCtx.strokeStyle = s.color;
-            trailCtx.lineWidth = s.size * (0.45 + 0.55 * u);
-            trailCtx.beginPath();
-            trailCtx.moveTo(px, py);
-            trailCtx.lineTo(s.x, s.y);
-            trailCtx.stroke();
-            if (twinkle > 1.2) {
-              trailCtx.fillStyle = '#ffffff';
-              trailCtx.beginPath();
-              trailCtx.arc(s.x, s.y, s.size * 0.9, 0, Math.PI * 2);
-              trailCtx.fill();
-            }
+            pushTrail(s, 8);
           }
 
           for (let i = willows.length - 1; i >= 0; i--) {
@@ -1999,114 +2277,198 @@
             w.life += dt;
             if (w.life < 0) continue;
             if (w.life >= w.maxLife || w.y > horizonY + 12) { willows.splice(i, 1); continue; }
-            const px = w.x;
-            const py = w.y;
             const damp = Math.pow(w.drag, dt * 60);
             w.vx *= damp; w.vy *= damp; w.vy += w.gravity * dt;
             w.x += w.vx * dt; w.y += w.vy * dt;
-            const u = 1 - w.life / w.maxLife;
-            const hot = Math.sin(visTime * 19 + w.twinkle) > 0.4;
-            trailCtx.globalAlpha = clamp(u * 1.15, 0, 1);
-            trailCtx.strokeStyle = hot ? '#fff2c4' : '#f5b553';
-            trailCtx.lineWidth = hot ? 2.1 : 1.35;
-            trailCtx.beginPath();
-            trailCtx.moveTo(px, py);
-            trailCtx.lineTo(w.x, w.y);
-            trailCtx.stroke();
-            if (hot && Math.random() < 0.65) {
-              trailCtx.fillStyle = '#fff9df';
-              trailCtx.beginPath();
-              trailCtx.arc(w.x + (Math.random() - 0.5) * 4, w.y + (Math.random() - 0.5) * 4, 1.35, 0, Math.PI * 2);
-              trailCtx.fill();
-            }
+            pushTrail(w, 13);
           }
-          trailCtx.globalAlpha = 1;
-          trailCtx.restore();
         }
 
+        // Clear trail layer completely EVERY frame -> ZERO grey residue!
+        trailCtx.clearRect(0, 0, W, H);
+        trailCtx.save();
+        trailCtx.globalCompositeOperation = 'lighter';
+        trailCtx.lineCap = 'round';
+        trailCtx.lineJoin = 'round';
+
+        for (let i = 0; i < rockets.length; i++) {
+          const r = rockets[i];
+          const tr = r.trail;
+          for (let k = 1; k < tr.length; k++) {
+            const frac = k / tr.length;
+            trailCtx.globalAlpha = frac * 0.96;
+            trailCtx.strokeStyle = frac > 0.65 ? '#fff6dc' : '#ffc978';
+            trailCtx.lineWidth = (r.spec.isHero ? 2.6 : 2.1) * frac;
+            trailCtx.beginPath();
+            trailCtx.moveTo(tr[k - 1].x, tr[k - 1].y);
+            trailCtx.lineTo(tr[k].x, tr[k].y);
+            trailCtx.stroke();
+          }
+        }
+
+        for (let i = 0; i < sparks.length; i++) {
+          const s = sparks[i];
+          if (s.life < 0) continue;
+          const u = 1 - s.life / s.maxLife;
+          const alphaCurve = Math.pow(u, 1.35);
+          const twinkle = s.strobe && Math.sin(visTime * 28 + i) > 0.35 ? 1.35 : 1.0;
+          const tr = s.trail;
+          if (tr.length > 1) {
+            trailCtx.strokeStyle = s.color;
+            for (let k = 1; k < tr.length; k++) {
+              const frac = k / tr.length;
+              trailCtx.globalAlpha = clamp(alphaCurve * frac * twinkle, 0, 1);
+              trailCtx.lineWidth = Math.max(0.5, s.size * (0.3 + 0.7 * u) * frac);
+              trailCtx.beginPath();
+              trailCtx.moveTo(tr[k - 1].x, tr[k - 1].y);
+              trailCtx.lineTo(tr[k].x, tr[k].y);
+              trailCtx.stroke();
+            }
+          }
+          if (twinkle > 1.2) {
+            trailCtx.globalAlpha = clamp(alphaCurve, 0, 1);
+            trailCtx.fillStyle = '#ffffff';
+            trailCtx.beginPath();
+            trailCtx.arc(s.x, s.y, s.size * 0.85, 0, Math.PI * 2);
+            trailCtx.fill();
+          }
+        }
+
+        for (let i = 0; i < willows.length; i++) {
+          const w = willows[i];
+          if (w.life < 0) continue;
+          const u = 1 - w.life / w.maxLife;
+          const alphaCurve = Math.pow(u, 1.22);
+          const hot = Math.sin(visTime * 19 + w.twinkle) > 0.4;
+          const tr = w.trail;
+          for (let k = 1; k < tr.length; k++) {
+            const frac = k / tr.length;
+            trailCtx.globalAlpha = clamp(alphaCurve * frac * 1.1, 0, 1);
+            trailCtx.strokeStyle = hot && frac > 0.5 ? '#fff3c8' : '#f2b14e';
+            trailCtx.lineWidth = Math.max(0.5, (hot ? 2.1 : 1.4) * frac);
+            trailCtx.beginPath();
+            trailCtx.moveTo(tr[k - 1].x, tr[k - 1].y);
+            trailCtx.lineTo(tr[k].x, tr[k].y);
+            trailCtx.stroke();
+          }
+          if (hot) {
+            trailCtx.globalAlpha = clamp(alphaCurve, 0, 1);
+            trailCtx.fillStyle = '#fff9df';
+            trailCtx.beginPath();
+            trailCtx.arc(w.x, w.y, 1.4, 0, Math.PI * 2);
+            trailCtx.fill();
+          }
+        }
+        trailCtx.globalAlpha = 1;
+        trailCtx.restore();
+
+        // Crisp pure night sky background
         const f = frameCtx;
         const sky = f.createLinearGradient(0, 0, 0, horizonY);
         sky.addColorStop(0, '#010206');
-        sky.addColorStop(0.6, '#050610');
-        sky.addColorStop(1, '#101222');
+        sky.addColorStop(0.62, '#040610');
+        sky.addColorStop(1, '#0e1120');
         f.fillStyle = sky;
         f.fillRect(0, 0, W, H);
 
         const rngS = createRng(55);
-        for (let i = 0; i < 65; i++) {
+        for (let i = 0; i < 72; i++) {
           const sx = rngS() * W;
           const sy = rngS() * (horizonY - 40);
           const a = 0.25 + 0.35 * Math.sin(visTime * (1.2 + rngS() * 2.5) + i);
           f.fillStyle = `rgba(225,235,255,${a.toFixed(2)})`;
-          f.fillRect(sx, sy, 1.4, 1.4);
+          f.fillRect(sx, sy, 1.35, 1.35);
         }
 
-        if (skyFlash > 0.01) {
+        if (skyFlash > 0.004) {
           if (dt > 0) skyFlash = Math.max(0, skyFlash - dt * 1.15);
-          const fg = f.createRadialGradient(W * 0.5, H * 0.3, 10, W * 0.5, H * 0.3, W * 0.55);
-          fg.addColorStop(0, `rgba(255, 224, 165, ${skyFlash * 0.28})`);
-          fg.addColorStop(0.45, `rgba(255, 148, 86, ${skyFlash * 0.14})`);
+          if (skyFlash < 0.004) skyFlash = 0;
+          const fg = f.createRadialGradient(W * 0.5, H * 0.28, 12, W * 0.5, H * 0.28, W * 0.62);
+          fg.addColorStop(0, `rgba(255, 224, 165, ${skyFlash * 0.26})`);
+          fg.addColorStop(0.45, `rgba(255, 148, 86, ${skyFlash * 0.12})`);
           fg.addColorStop(1, 'rgba(0,0,0,0)');
           f.fillStyle = fg;
           f.fillRect(0, 0, W, horizonY);
         }
 
         glowCtx.clearRect(0, 0, glowC.width, glowC.height);
-        if ('filter' in glowCtx) glowCtx.filter = 'blur(6px)';
+        if ('filter' in glowCtx) glowCtx.filter = 'blur(5px)';
         glowCtx.drawImage(trailC, 0, 0, glowC.width, glowC.height);
         if ('filter' in glowCtx) glowCtx.filter = 'none';
 
         f.save();
         f.globalCompositeOperation = 'lighter';
-        f.globalAlpha = 0.9;
+        f.globalAlpha = 0.85;
         f.drawImage(glowC, 0, 0, W, H);
         f.globalAlpha = 1.0;
         f.drawImage(trailC, 0, 0, W, H);
 
+        // Text sparks streaming from all 5 bursts into "i wanna be urs"
         const fallStart = 15.2;
         for (let i = 0; i < textSparks.length; i++) {
           const p = textSparks[i];
           const age = t - p.born;
           if (dt > 0) {
-            const gAmt = smoothstep(0.65, 2.2, age);
-            const damp = Math.pow(0.92, dt * 60);
+            const gAmt = smoothstep(0.60, 2.25, age);
+            const damp = Math.pow(0.925, dt * 60);
             p.vx *= damp; p.vy *= damp;
             p.x += p.vx * dt; p.y += p.vy * dt;
             if (gAmt > 0 && t < fallStart) {
-              const pull = 1 - Math.exp(-dt * (1.2 + gAmt * 5.2));
+              const pull = 1 - Math.exp(-dt * (1.3 + gAmt * 5.2));
               p.x += (p.tx - p.x) * pull;
               p.y += (p.ty - p.y) * pull;
             } else if (t >= fallStart) {
               p.y += p.fallRate * (t - fallStart) * dt * 1.4;
               p.x += Math.sin(visTime * 1.8 + p.phase) * 10 * dt;
             }
+            pushTrail(p, gAmt > 0.85 ? 2 : 5);
           }
+
           const fade = t >= fallStart ? clamp(1 - (t - fallStart) / 3.4, 0, 1) : 1;
           const flick = 0.65 + 0.35 * Math.sin(visTime * 7.5 + p.phase);
-          const alpha = fade * flick * smoothstep(0.0, 0.35, age);
+          const alpha = fade * flick * smoothstep(0.0, 0.28, age);
           if (alpha < 0.02) continue;
+
+          if (p.trail.length > 1 && age < 2.5) {
+            f.strokeStyle = p.color;
+            f.lineWidth = p.size * 0.85;
+            f.globalAlpha = alpha * 0.45;
+            f.beginPath();
+            f.moveTo(p.trail[0].x, p.trail[0].y);
+            for (let k = 1; k < p.trail.length; k++) f.lineTo(p.trail[k].x, p.trail[k].y);
+            f.stroke();
+          }
           f.fillStyle = p.color;
           f.globalAlpha = alpha;
           f.beginPath();
           f.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           f.fill();
           if (i % 3 === 0) {
-            f.globalAlpha = alpha * 0.25;
+            f.globalAlpha = alpha * 0.22;
             f.beginPath();
-            f.arc(p.x, p.y, p.size * 3.8, 0, Math.PI * 2);
+            f.arc(p.x, p.y, p.size * 3.6, 0, Math.PI * 2);
             f.fill();
           }
         }
         f.globalAlpha = 1;
         f.restore();
 
-        f.drawImage(cityC, state.lookX * 10, 0, W, H);
+        // City skyline, twin gothic bridges & woven web text (+ warm fireworks illumination)
+        const panX = state.lookX * 10;
+        f.drawImage(cityC, panX, 0, W, H);
+        f.save();
+        f.globalCompositeOperation = 'lighter';
+        f.globalAlpha = 0.16 + skyFlash * 0.56;
+        f.drawImage(webGlowC, panX, 0, W, H);
+        f.restore();
+
+        // Composite final view + rippled water reflection
         fwCtx.clearRect(0, 0, W, H);
         fwCtx.drawImage(frameC, 0, 0, W, H);
 
         const waterH = H - horizonY;
         const waterBase = fwCtx.createLinearGradient(0, horizonY, 0, H);
-        waterBase.addColorStop(0, '#090d1a');
+        waterBase.addColorStop(0, '#080c18');
         waterBase.addColorStop(1, '#020308');
         fwCtx.fillStyle = waterBase;
         fwCtx.fillRect(0, horizonY, W, waterH);
@@ -2124,8 +2486,8 @@
 
         const sheen = fwCtx.createLinearGradient(0, horizonY, 0, H);
         sheen.addColorStop(0, 'rgba(3, 5, 12, 0.20)');
-        sheen.addColorStop(0.55, 'rgba(3, 5, 12, 0.52)');
-        sheen.addColorStop(1, 'rgba(2, 3, 8, 0.85)');
+        sheen.addColorStop(0.55, 'rgba(3, 5, 12, 0.54)');
+        sheen.addColorStop(1, 'rgba(2, 3, 8, 0.86)');
         fwCtx.fillStyle = sheen;
         fwCtx.fillRect(0, horizonY, W, waterH);
       }
@@ -2133,15 +2495,15 @@
       return { resize, refreshText, reset, draw };
     }
     /* =====================================================================
-       WORLD 3: THE FROZEN LAKE (Vast Scale Cabin, FR Realistic Ice, Synced Bloom)
+       WORLD 3: THE FROZEN LAKE (3D Alpine Massif, Boreal Forest, 4 Flower Species)
        ===================================================================== */
     function buildFrozenLakeWorld() {
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(40, W / H, 0.08, 420);
+      const camera = new THREE.PerspectiveCamera(40, W / H, 0.08, 460);
       let risePos = 0;
       const uniforms = {
         uTime: { value: 0 },
-        uBloom: { value: 0 },
+        uLocalTime: { value: 0 },
         uLift: { value: 0 },
         uRise: { value: 0 },
         uDpr: { value: DPR }
@@ -2168,10 +2530,10 @@
             return fract(p.x * p.y);
           }
           float ribbon(vec2 p, float freq, float speed, float shift, float yBase) {
-            float wave = sin(p.x * freq + uTime * speed + shift) * 0.075
+            float wave = sin(p.x * freq + uTime * speed + shift) * 0.078
                        + sin(p.x * freq * 2.1 - uTime * speed * 0.65 + shift * 1.4) * 0.032;
             float dy = p.y - (yBase + wave);
-            float band = smoothstep(-0.02, 0.032, dy) * exp(-max(0.0, dy) * 4.4);
+            float band = smoothstep(-0.022, 0.032, dy) * exp(-max(0.0, dy) * 4.2);
             float rays = 0.50 + 0.50 * sin(p.x * 28.0 + uTime * 0.8 + sin(p.x * 7.5 + shift) * 2.6);
             rays *= 0.64 + 0.36 * sin(p.x * 62.0 - uTime * 1.25);
             return band * rays;
@@ -2179,32 +2541,32 @@
           void main() {
             vec3 d = normalize(vDir);
             float h = clamp(d.y, 0.0, 1.0);
-            vec3 sky = mix(vec3(0.055, 0.125, 0.21), vec3(0.008, 0.022, 0.055), smoothstep(0.0, 0.68, h));
+            vec3 sky = mix(vec3(0.055, 0.132, 0.22), vec3(0.008, 0.022, 0.058), smoothstep(0.0, 0.68, h));
             vec2 suv = vec2(atan(d.x, d.z + 0.00001) * 48.0, asin(clamp(d.y, -1.0, 1.0)) * 56.0);
             float sr = hash21(floor(suv));
-            if (sr > 0.968 && h > 0.06) {
+            if (sr > 0.966 && h > 0.06) {
               float tw = 0.55 + 0.45 * sin(uTime * 2.4 + sr * 55.0);
               sky += vec3(0.88, 0.96, 1.0) * (1.0 - smoothstep(0.0, 0.22, length(fract(suv) - 0.5))) * tw;
             }
             vec2 ap = vec2(atan(d.x, -d.z + 0.00001), h);
-            float r1 = ribbon(ap, 2.3, 0.24, 0.2, 0.16);
-            float r2 = ribbon(ap, 3.2, -0.18, 2.1, 0.25);
-            float r3 = ribbon(ap, 1.7, 0.14, 4.3, 0.20);
-            vec3 aur = vec3(0.14, 0.95, 0.64) * r1 * 0.72
-                     + vec3(0.18, 0.76, 0.96) * r2 * 0.56
-                     + mix(vec3(0.14, 0.92, 0.66), vec3(0.58, 0.30, 0.92), smoothstep(0.22, 0.56, h)) * r3 * 0.64;
-            aur *= smoothstep(0.04, 0.15, h) * (1.0 - smoothstep(0.68, 0.92, h));
+            float r1 = ribbon(ap, 2.3, 0.24, 0.2, 0.18);
+            float r2 = ribbon(ap, 3.2, -0.18, 2.1, 0.27);
+            float r3 = ribbon(ap, 1.7, 0.14, 4.3, 0.22);
+            vec3 aur = vec3(0.14, 0.95, 0.64) * r1 * 0.78
+                     + vec3(0.18, 0.78, 0.96) * r2 * 0.58
+                     + mix(vec3(0.14, 0.92, 0.66), vec3(0.58, 0.30, 0.92), smoothstep(0.24, 0.58, h)) * r3 * 0.68;
+            aur *= smoothstep(0.04, 0.15, h) * (1.0 - smoothstep(0.70, 0.92, h));
             gl_FragColor = vec4(sky + aur, 1.0);
           }
         `
       });
-      scene.add(new THREE.Mesh(new THREE.SphereGeometry(280, 48, 32), auroraMat));
+      scene.add(new THREE.Mesh(new THREE.SphereGeometry(320, 48, 32), auroraMat));
 
-      /* 2. FR REALISTIC Glacial Frozen Lake (Subsurface Parallax Cracks + Methane Bubbles + Fresnel Aurora Reflection + Snow Drifts) */
+      /* 2. FR REALISTIC Glacial Frozen Lake (Exact Reflected Aurora + Subsurface Cracks + Bubbles + Cabin Glow) */
       const deepCrackTex = makeIceCracksTexture(true);
-      deepCrackTex.repeat.set(10, 10);
+      deepCrackTex.repeat.set(12, 12);
       const surfCrackTex = makeIceCracksTexture(false);
-      surfCrackTex.repeat.set(7, 7);
+      surfCrackTex.repeat.set(8, 8);
 
       const iceMat = new THREE.ShaderMaterial({
         uniforms: {
@@ -2213,11 +2575,9 @@
           uTime: uniforms.uTime
         },
         vertexShader: `
-          varying vec2 vUv;
           varying vec3 vW;
           varying vec3 vV;
           void main() {
-            vUv = uv;
             vec4 wp = modelMatrix * vec4(position, 1.0);
             vW = wp.xyz;
             vV = normalize(cameraPosition - wp.xyz);
@@ -2228,7 +2588,6 @@
           uniform sampler2D uDeepCrack;
           uniform sampler2D uSurfCrack;
           uniform float uTime;
-          varying vec2 vUv;
           varying vec3 vW;
           varying vec3 vV;
 
@@ -2243,182 +2602,383 @@
             f = f * f * (3.0 - 2.0 * f);
             return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
           }
+          float ribbon(vec2 p, float freq, float speed, float shift, float yBase) {
+            float wave = sin(p.x * freq + uTime * speed + shift) * 0.078
+                       + sin(p.x * freq * 2.1 - uTime * speed * 0.65 + shift * 1.4) * 0.032;
+            float dy = p.y - (yBase + wave);
+            float band = smoothstep(-0.022, 0.032, dy) * exp(-max(0.0, dy) * 4.2);
+            float rays = 0.52 + 0.48 * sin(p.x * 20.0 + uTime * 0.8 + sin(p.x * 6.0 + shift) * 2.2);
+            return band * rays;
+          }
           float bubbles(vec2 p) {
             vec2 cell = floor(p);
             vec2 lc = fract(p) - 0.5;
             float r = hash(cell);
-            if (r < 0.72) return 0.0;
-            vec2 off = vec2(hash(cell + 3.1) - 0.5, hash(cell + 7.7) - 0.5) * 0.45;
-            float d = length(lc - off);
-            return 1.0 - smoothstep(0.02, 0.09 + r * 0.06, d);
+            if (r < 0.70) return 0.0;
+            vec2 off = vec2(hash(cell + 3.1) - 0.5, hash(cell + 7.7) - 0.5) * 0.46;
+            return 1.0 - smoothstep(0.02, 0.085 + r * 0.065, length(lc - off));
           }
 
           void main() {
             vec3 V = normalize(vV);
-            vec2 pOffset = V.xz / (abs(V.y) + 0.25);
-            vec2 worldUv = vW.xz * 0.042;
-            vec4 deepCk = texture2D(uDeepCrack, worldUv * 0.85 - pOffset * 0.075);
-            vec4 surfCk = texture2D(uSurfCrack, worldUv * 1.45);
+            vec2 pOffset = V.xz / (abs(V.y) + 0.24);
+            vec2 wuv = vW.xz * 0.044;
 
-            float bub1 = bubbles(vW.xz * 1.55 - pOffset * 0.22);
-            float bub2 = bubbles(vW.xz * 2.4 - pOffset * 0.42 + 11.3) * 0.65;
-            float snowDrift = smoothstep(0.62, 0.84, noise(vW.xz * 0.14) * 0.72 + noise(vW.xz * 0.45) * 0.28);
+            vec4 deepCk = texture2D(uDeepCrack, wuv * 0.82 - pOffset * 0.082);
+            vec4 midCk = texture2D(uDeepCrack, wuv * 1.15 - pOffset * 0.045 + vec2(0.31, 0.17));
+            vec4 surfCk = texture2D(uSurfCrack, wuv * 1.48);
 
+            // Multi-depth columnar trapped methane bubbles
+            float bub = bubbles(vW.xz * 1.5 - pOffset * 0.18) * 0.55
+                      + bubbles(vW.xz * 2.2 - pOffset * 0.36 + 7.3) * 0.42
+                      + bubbles(vW.xz * 3.1 - pOffset * 0.58 + 19.1) * 0.28;
+
+            float frostNoise = noise(vW.xz * 0.13) * 0.65 + noise(vW.xz * 0.42) * 0.35;
             float dist = length(vW.xz);
-            float fresnel = pow(max(0.0001, 1.0 - max(0.0, V.y)), 3.2);
+            float snowBank = smoothstep(0.60, 0.86, frostNoise) * (0.10 + 0.44 * smoothstep(26.0, 96.0, dist));
+            float shoreIce = smoothstep(82.0, 114.0, -vW.z) * 0.55;
 
-            float microBump = (noise(vW.xz * 0.9) - 0.5) * 0.08;
-            vec3 reflDir = normalize(vec3(-V.x + microBump, abs(V.y), -V.z + microBump));
-            float aurBand = 0.5 + 0.5 * sin(reflDir.x * 5.0 + uTime * 0.28);
-            vec3 aurRefl = mix(vec3(0.07, 0.34, 0.32), vec3(0.10, 0.22, 0.38), aurBand) * (0.45 + 0.55 * smoothstep(0.02, 0.45, reflDir.y));
+            float microBump = (noise(vW.xz * 1.05) - 0.5) * 0.055;
+            vec3 R = normalize(vec3(-V.x + microBump, max(0.03, abs(V.y)), -V.z + microBump));
+            vec2 ap = vec2(atan(R.x, -R.z + 0.00001), clamp(R.y, 0.0, 1.0));
+            vec3 aurRefl = vec3(0.025, 0.068, 0.125)
+                         + vec3(0.14, 0.90, 0.60) * ribbon(ap, 2.3, 0.24, 0.2, 0.16) * 0.42
+                         + vec3(0.18, 0.72, 0.92) * ribbon(ap, 3.2, -0.18, 2.1, 0.25) * 0.34
+                         + vec3(0.46, 0.30, 0.84) * ribbon(ap, 1.7, 0.14, 4.3, 0.20) * 0.30;
 
-            vec3 deepWater = mix(vec3(0.012, 0.036, 0.072), vec3(0.035, 0.095, 0.155), clamp(dist / 95.0, 0.0, 1.0));
-            vec3 crackSub = vec3(0.24, 0.60, 0.84) * deepCk.a * 0.75;
-            vec3 crackTop = vec3(0.84, 0.95, 1.0) * surfCk.a * 0.95;
-            vec3 bubbleCol = vec3(0.66, 0.86, 0.96) * (bub1 + bub2) * 0.36;
+            float fresnel = pow(max(0.0001, 1.0 - max(0.0, V.y)), 3.0);
+            vec3 abyss = mix(vec3(0.008, 0.026, 0.056), vec3(0.028, 0.072, 0.128), clamp(dist / 100.0, 0.0, 1.0));
 
-            float glowDx = (vW.x + 2.8) / (1.8 + (-vW.z) * 0.035);
-            float cabinGlowPath = exp(-(glowDx * glowDx)) * (1.0 - smoothstep(-45.0, -10.0, vW.z)) * smoothstep(-150.0, -90.0, vW.z);
-            float lotusPool = exp(-dot(vW.xz, vW.xz) * 0.12) * 0.28;
+            vec3 col = abyss
+                     + vec3(0.16, 0.46, 0.70) * (deepCk.a * 0.65 + midCk.a * 0.38)
+                     + vec3(0.68, 0.86, 0.96) * bub * 0.34;
+            col = mix(col, aurRefl, fresnel * 0.72);
+            col += vec3(0.84, 0.95, 1.0) * surfCk.a * (1.0 - smoothstep(26.0, 108.0, dist) * 0.72) * 0.88;
+            col = mix(col, vec3(0.46, 0.62, 0.76), clamp(snowBank + shoreIce, 0.0, 0.82));
 
-            vec3 col = deepWater + crackSub + bubbleCol;
-            col = mix(col, aurRefl, fresnel * 0.78);
-            col += crackTop * (1.0 - smoothstep(28.0, 110.0, dist) * 0.68);
-            col = mix(col, vec3(0.42, 0.58, 0.72), snowDrift * (0.12 + 0.38 * smoothstep(14.0, 90.0, dist)));
-            col += vec3(1.0, 0.72, 0.38) * cabinGlowPath * (0.28 + 0.14 * sin(vW.z * 0.9 + uTime * 1.4));
-            col += vec3(0.55, 0.84, 1.0) * lotusPool;
+            // Long shimmering amber trail reflecting straight from the distant cabin (~50 km lake perspective)
+            float gx = (vW.x + 3.0) / (1.55 + (-vW.z) * 0.032);
+            float cabinRefl = exp(-(gx * gx)) * (1.0 - smoothstep(-32.0, -6.0, vW.z)) * smoothstep(-118.0, -90.0, vW.z);
+            col += vec3(1.0, 0.72, 0.38) * cabinRefl * (0.34 + 0.16 * sin(vW.z * 0.85 + uTime * 1.4));
 
-            float horizonFog = smoothstep(55.0, 175.0, dist);
-            col = mix(col, vec3(0.055, 0.115, 0.195), horizonFog * 0.86);
+            // Subtle moonlight-aqua pool beneath the hero bloom
+            col += vec3(0.46, 0.80, 1.0) * exp(-dot(vW.xz, vW.xz) * 0.16) * 0.28;
+
+            // Smooth arctic mist near the far forested shoreline
+            float fog = smoothstep(66.0, 175.0, dist);
+            col = mix(col, vec3(0.052, 0.112, 0.195), fog * 0.82);
             gl_FragColor = vec4(col, 1.0);
           }
         `
       });
-      const lakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), iceMat);
+      const lakeMesh = new THREE.Mesh(new THREE.PlaneGeometry(380, 380), iceMat);
       lakeMesh.rotation.x = -Math.PI / 2;
       scene.add(lakeMesh);
 
-      /* 3. Towering Alpine Mountains Behind the Far Shoreline (2 km Scale Ratio vs Cabin!) */
-      function buildMountainRing(zPos, width, maxH, seed, baseRgb, snowRgb) {
-        const segs = 120;
+      /* 3. True 3D Sculpted Ridged fBm Alpine Mountain Ranges */
+      function hash2(x, y, seed) {
+        const s = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+        return s - Math.floor(s);
+      }
+      function valNoise(x, y, seed) {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        return lerp(
+          lerp(hash2(ix, iy, seed), hash2(ix + 1, iy, seed), ux),
+          lerp(hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed), ux),
+          uy
+        );
+      }
+      function ridgedFbm(x, y, seed) {
+        let sum = 0, amp = 0.55, freq = 1.0;
+        for (let o = 0; o < 4; o++) {
+          const n = 1.0 - Math.abs(valNoise(x * freq, y * freq, seed + o * 19.3) * 2.0 - 1.0);
+          sum += n * n * amp;
+          freq *= 2.12;
+          amp *= 0.48;
+        }
+        return sum;
+      }
+
+      const mountainMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: uniforms.uTime },
+        vertexShader: `
+          varying vec3 vW;
+          varying vec3 vN;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vW = wp.xyz;
+            vN = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          varying vec3 vW;
+          varying vec3 vN;
+          void main() {
+            vec3 N = normalize(vN);
+            float dist = length(vW.xz);
+            float h = clamp(vW.y / 68.0, 0.0, 1.0);
+            float slope = clamp(N.y, 0.0, 1.0);
+
+            // Real rock faces on steep ridges, deep snowpack on ledges & summits
+            float snowMask = smoothstep(0.32, 0.72, slope + h * 0.48 + sin(vW.x * 0.09 + vW.z * 0.07) * 0.08);
+            vec3 granite = vec3(0.055, 0.092, 0.148) * (0.75 + 0.25 * sin(vW.y * 0.65 + vW.x * 0.05));
+            vec3 snow = vec3(0.46, 0.62, 0.76);
+            vec3 base = mix(granite, snow, snowMask);
+
+            // Moonlight key + emerald aurora bounce light from high northern sky
+            vec3 moonDir = normalize(vec3(0.42, 0.56, 0.71));
+            float diff = 0.26 + 0.74 * max(0.0, dot(N, moonDir));
+            float aurLight = max(0.0, dot(N, normalize(vec3(-0.2, 0.85, 0.25)))) * (0.28 + 0.12 * sin(uTime * 0.45 + vW.x * 0.02));
+            vec3 col = base * diff + vec3(0.08, 0.46, 0.36) * aurLight * snowMask * 0.85;
+
+            // Smooth atmospheric depth haze pulling far peaks kilometers into distance
+            float fog = smoothstep(102.0, 235.0, dist);
+            col = mix(col, vec3(0.052, 0.118, 0.205), fog * 0.78);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+
+      function buildSculptedRange(radiusZ, spanX, depthZ, maxH, valleyDip, seed) {
+        const sx = 128;
+        const sz = 14;
         const pos = [];
-        const col = [];
         const idx = [];
-        const rng = createRng(seed);
-        for (let i = 0; i <= segs; i++) {
-          const u = i / segs;
-          const x = (u - 0.5) * width;
-          const valley = 1.0 - 0.42 * Math.exp(-Math.pow((u - 0.52) * 3.8, 2));
-          const ridge = Math.abs(Math.sin(u * 14.0 + seed)) * 0.52
-                      + Math.abs(Math.cos(u * 31.0 + seed * 0.4)) * 0.34
-                      + Math.abs(Math.sin(u * 57.0 - seed)) * 0.12
-                      + rng() * 0.08;
-          const h = Math.max(4.0, ridge * maxH * valley);
-          pos.push(x, -0.5, zPos, x, h, zPos - 8.0);
-          col.push(baseRgb[0], baseRgb[1], baseRgb[2], snowRgb[0], snowRgb[1], snowRgb[2]);
-          if (i < segs) {
-            const a = i * 2;
-            idx.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+        for (let iz = 0; iz <= sz; iz++) {
+          const vz = iz / sz; // 0 = front lake edge, 1 = back ridge
+          for (let ix = 0; ix <= sx; ix++) {
+            const ux = ix / sx;
+            const worldX = (ux - 0.5) * spanX;
+            const curveBack = (worldX * worldX) * 0.0014;
+            const worldZ = radiusZ - vz * depthZ + curveBack;
+
+            // Dramatic twin mountain flanks framing the central valley behind the lodge
+            const ridgeEnv = Math.sin(vz * Math.PI);
+            const valley = 1.0 - valleyDip * Math.exp(-Math.pow((ux - 0.48) * 4.1, 2));
+            const peakNoise = ridgedFbm(ux * 6.8, vz * 2.4, seed);
+            const h = Math.max(-0.5, peakNoise * maxH * ridgeEnv * valley - (vz === 0 || vz === 1 ? 0.6 : 0));
+            pos.push(worldX, h, worldZ);
+          }
+        }
+        const stride = sx + 1;
+        for (let iz = 0; iz < sz; iz++) {
+          for (let ix = 0; ix < sx; ix++) {
+            const a = iz * stride + ix;
+            const b = a + 1;
+            const c = a + stride;
+            const d = c + 1;
+            idx.push(a, c, b, b, c, d);
           }
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
         geo.setIndex(idx);
         geo.computeVertexNormals();
-        return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+        return new THREE.Mesh(geo, mountainMat);
       }
-      scene.add(buildMountainRing(-172, 420, 62, 19, [0.042, 0.095, 0.175], [0.40, 0.58, 0.72]));
-      scene.add(buildMountainRing(-145, 360, 38, 47, [0.032, 0.072, 0.145], [0.30, 0.48, 0.62]));
 
-      /* 4. Realistic Distant A-Frame Timber Lodge (~50 km Far Across Lake, ~2 km from Mountains!) */
+      scene.add(buildSculptedRange(-162, 430, 56, 78, 0.42, 19));  // Towering far glacial massif (~2 km behind cabin)
+      scene.add(buildSculptedRange(-132, 360, 34, 42, 0.56, 47));  // Mid-range alpine shoulders
+      scene.add(buildSculptedRange(-106, 310, 22, 12, 0.72, 83));  // Far shoreline forested hills meeting the ice
+
+      /* 4. Panoramic Snow-Laden Boreal Pine Forest Wrapping the Entire Lake Shoreline! */
+      function buildBorealPineGeo() {
+        const parts = [];
+        const trunk = new THREE.CylinderGeometry(0.11, 0.18, 1.35, 5);
+        trunk.translate(0, 0.65, 0);
+        const setTier = (g, tVal) => {
+          const cnt = g.attributes.position.count;
+          const b = new Float32Array(cnt * 4);
+          for (let i = 0; i < cnt; i++) b[i * 4 + 3] = tVal;
+          g.setAttribute('aBloom', new THREE.BufferAttribute(b, 4));
+          return g;
+        };
+        parts.push(setTier(trunk, -1.0));
+        [
+          { r: 1.52, h: 2.15, y: 2.05 },
+          { r: 1.24, h: 1.95, y: 3.15 },
+          { r: 0.96, h: 1.75, y: 4.18 },
+          { r: 0.68, h: 1.55, y: 5.05 },
+          { r: 0.42, h: 1.30, y: 5.82 }
+        ].forEach((tier, ti) => {
+          const cone = new THREE.ConeGeometry(tier.r, tier.h, 7);
+          cone.rotateY(ti * 0.52);
+          cone.translate(0, tier.y, 0);
+          parts.push(setTier(cone, ti / 4));
+        });
+        return mergeSimpleGeos(parts);
+      }
+
+      const pineGeo = buildBorealPineGeo();
+      const pineCount = IS_MOBILE ? 220 : 420;
+      const pineInst = new Float32Array(pineCount * 4); // x, yOffset, z, scale
+      const rngP = createRng(9042);
+
+      for (let i = 0; i < pineCount; i++) {
+        const u = i / pineCount;
+        // Wide horseshoe amphitheater wrapping the far shoreline around left & right flanks
+        const angle = (u - 0.5) * Math.PI * 1.12 + (rngP() - 0.5) * 0.08;
+        const distBank = 104 + rngP() * 28;
+        let px = Math.sin(angle) * distBank * 1.22;
+        let pz = -Math.cos(angle) * distBank;
+        // Keep tiny clear opening directly in front of the distant cabin pier
+        if (Math.abs(px + 3.0) < 6.8 && pz > -114.5) {
+          pz -= 9.5 + rngP() * 8.0;
+        }
+        const hillLift = Math.max(0, (-pz - 106) * 0.14);
+        pineInst[i * 4 + 0] = px;
+        pineInst[i * 4 + 1] = hillLift;
+        pineInst[i * 4 + 2] = pz;
+        pineInst[i * 4 + 3] = 0.85 + rngP() * 0.95;
+      }
+      pineGeo.setAttribute('aInst', new THREE.InstancedBufferAttribute(pineInst, 4));
+
+      const pineMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: uniforms.uTime },
+        vertexShader: `
+          attribute vec4 aBloom;
+          attribute vec4 aInst;
+          uniform float uTime;
+          varying vec3 vN;
+          varying float vTier;
+          varying float vDist;
+          varying float vY;
+          void main() {
+            vTier = aBloom.w;
+            vec3 p = position * aInst.w;
+            float sway = sin(uTime * 0.9 + aInst.x * 0.25 + aInst.z * 0.18) * 0.065 * max(0.0, position.y);
+            p.x += sway;
+            vec3 wp = p + vec3(aInst.x, aInst.y, aInst.z);
+            vN = normalize(normal);
+            vY = position.y / 6.5;
+            vDist = length(wp.xz);
+            gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vN;
+          varying float vTier;
+          varying float vDist;
+          varying float vY;
+          void main() {
+            if (vTier < -0.5) {
+              gl_FragColor = vec4(0.032, 0.042, 0.058, 1.0);
+              return;
+            }
+            float up = max(0.0, vN.y);
+            vec3 needles = vec3(0.024, 0.062, 0.072);
+            vec3 snowCap = vec3(0.42, 0.58, 0.72);
+            float snow = smoothstep(0.28, 0.62, up + vY * 0.18);
+            vec3 col = mix(needles, snowCap, snow * 0.76);
+            // Subtle aurora rim from above
+            col += vec3(0.05, 0.28, 0.24) * up * 0.48;
+            float fog = smoothstep(78.0, 178.0, vDist);
+            gl_FragColor = vec4(mix(col, vec3(0.052, 0.112, 0.195), fog * 0.74), 1.0);
+          }
+        `
+      });
+      const pineMesh = new THREE.InstancedMesh(pineGeo, pineMat, pineCount);
+      pineMesh.frustumCulled = false;
+      const ident = new THREE.Matrix4();
+      for (let i = 0; i < pineCount; i++) pineMesh.setMatrixAt(i, ident);
+      pineMesh.instanceMatrix.needsUpdate = true;
+      scene.add(pineMesh);
+
+      /* 5. Realistic Distant Timber A-Frame Chalet + Pier + Smoke (~50 km Far Scale) */
       const cabin = new THREE.Group();
-      cabin.position.set(-2.8, 0.0, -118.0);
+      cabin.position.set(-3.0, 0.0, -108.0);
       cabin.scale.setScalar(0.95);
 
-      const darkTimber = new THREE.MeshBasicMaterial({ color: 0x0b121c });
-      const snowRoofMat = new THREE.MeshBasicMaterial({ color: 0x567690 });
+      const darkTimber = new THREE.MeshBasicMaterial({ color: 0x0d131d });
+      const snowRoofMat = new THREE.MeshBasicMaterial({ color: 0x5c7c96 });
 
-      const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 3.0), darkTimber);
-      baseDeck.position.y = 0.12;
-      cabin.add(baseDeck);
+      const snowMound = new THREE.Mesh(new THREE.SphereGeometry(5.6, 12, 8), new THREE.MeshBasicMaterial({ color: 0x364f68 }));
+      snowMound.scale.set(1.5, 0.18, 1.1);
+      snowMound.position.y = -0.15;
+      cabin.add(snowMound);
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.45, 2.2), darkTimber);
-      body.position.y = 0.92;
-      cabin.add(body);
-
-      const roofGeo = new THREE.ConeGeometry(2.6, 2.3, 4);
-      const roof = new THREE.Mesh(roofGeo, darkTimber);
-      roof.position.y = 2.68;
-      roof.rotation.y = Math.PI * 0.25;
-      cabin.add(roof);
-
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(2.68, 2.35, 4), snowRoofMat);
-      snowCap.position.set(0, 2.78, -0.06);
-      snowCap.rotation.y = Math.PI * 0.25;
-      snowCap.scale.set(1.03, 0.86, 1.03);
-      cabin.add(snowCap);
-
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.35, 0.32), darkTimber);
-      chimney.position.set(0.75, 2.9, -0.4);
-      cabin.add(chimney);
-
-      const winMat = new THREE.MeshBasicMaterial({ color: 0xffd28c });
-      const lowerWin = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.72), winMat);
-      lowerWin.position.set(0, 0.92, 1.12);
-      cabin.add(lowerWin);
-      const loftWin = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.52), winMat);
-      loftWin.position.set(0, 2.02, 0.92);
-      cabin.add(loftWin);
-
-      const mullionMat = new THREE.MeshBasicMaterial({ color: 0x161214 });
-      const mV = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.74), mullionMat);
-      mV.position.set(0, 0.92, 1.13);
-      cabin.add(mV);
-      const mH = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.06), mullionMat);
-      mH.position.set(0, 0.92, 1.13);
-      cabin.add(mH);
-
-      [-1.15, 1.15].forEach((lx) => {
+      // Tiny wooden lake dock stretching slightly onto the frozen ice
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 4.4), darkTimber);
+      dock.position.set(0, 0.16, 3.6);
+      cabin.add(dock);
+      [-0.48, 0.48].forEach((px) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.14), darkTimber);
+        post.position.set(px, 0.45, 5.5);
+        cabin.add(post);
         const lan = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: makeGlowTexture('rgba(255,212,135,0.9)', 'rgba(255,148,68,0.28)'),
+          map: makeGlowTexture('rgba(255,214,138,0.95)', 'rgba(255,148,68,0.34)'),
           blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
         }));
-        lan.position.set(lx, 0.65, 1.3);
-        lan.scale.set(2.2, 2.2, 1);
+        lan.position.set(px, 0.96, 5.5);
+        lan.scale.set(1.9, 1.9, 1);
         cabin.add(lan);
       });
 
+      const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.28, 3.2), darkTimber);
+      baseDeck.position.y = 0.24;
+      cabin.add(baseDeck);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.55, 2.5), darkTimber);
+      body.position.y = 1.06;
+      cabin.add(body);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.85, 2.55, 4), darkTimber);
+      roof.position.y = 2.95;
+      roof.rotation.y = Math.PI * 0.25;
+      cabin.add(roof);
+
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(2.94, 2.58, 4), snowRoofMat);
+      snowCap.position.set(0, 3.05, -0.05);
+      snowCap.rotation.y = Math.PI * 0.25;
+      snowCap.scale.set(1.03, 0.85, 1.03);
+      cabin.add(snowCap);
+
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.36), darkTimber);
+      chimney.position.set(0.82, 3.15, -0.45);
+      cabin.add(chimney);
+
+      const winMat = new THREE.MeshBasicMaterial({ color: 0xffd592 });
+      const lowerWin = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.82), winMat);
+      lowerWin.position.set(0, 1.05, 1.27);
+      cabin.add(lowerWin);
+      const loftWin = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.56), winMat);
+      loftWin.position.set(0, 2.22, 1.02);
+      cabin.add(loftWin);
+
+      const mullionMat = new THREE.MeshBasicMaterial({ color: 0x161214 });
+      const mV = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.84), mullionMat);
+      mV.position.set(0, 1.05, 1.28);
+      cabin.add(mV);
+      const mH = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 0.06), mullionMat);
+      mH.position.set(0, 1.05, 1.28);
+      cabin.add(mH);
+
       const hearthHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: makeGlowTexture('rgba(255,218,150,0.85)', 'rgba(255,142,68,0.26)'),
+        map: makeGlowTexture('rgba(255,216,148,0.88)', 'rgba(255,142,68,0.28)'),
         blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
       }));
-      hearthHalo.position.set(0, 1.1, 1.5);
-      hearthHalo.scale.set(14.5, 11.5, 1);
+      hearthHalo.position.set(0, 1.15, 1.65);
+      hearthHalo.scale.set(16.0, 12.5, 1);
       cabin.add(hearthHalo);
-
-      const pineMat = new THREE.MeshBasicMaterial({ color: 0x0b1622 });
-      [[-4.2, 0.8], [-2.8, 1.05], [2.9, 0.92], [4.1, 1.15], [5.2, 0.75]].forEach(([px, sc]) => {
-        const p = new THREE.Mesh(new THREE.ConeGeometry(0.85 * sc, 3.2 * sc, 5), pineMat);
-        p.position.set(px, 1.6 * sc, -1.2);
-        cabin.add(p);
-      });
 
       const smokeTex = makeSmokeTexture();
       const smokePuffs = [];
       for (let i = 0; i < 6; i++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: smokeTex, transparent: true, depthWrite: false, opacity: 0.25
+          map: smokeTex, transparent: true, depthWrite: false, opacity: 0.24
         }));
         cabin.add(sp);
         smokePuffs.push({ sp, phase: i / 6 });
       }
       scene.add(cabin);
 
-      /* 5. Realistic Hero 3D Crystal Ice Lotus + Ribbed Petals + Glowing Stamens */
-      const icePetalGeo = createCuppedPetalGeo(0.76, 1.58, 0.22, 0.28, 0.0, true);
-      const sepalGeo = createCuppedPetalGeo(0.62, 1.05, 0.14, 0.16, 0.0, true);
-      const crystalPetalMat = new THREE.ShaderMaterial({
+      /* 6. HERO Moonlit Sacred Lotus (Double-Cupped Ribbed Opalescent Petals + Reflection) */
+      const heroPetalGeo = createCuppedPetalGeo(0.76, 1.56, 0.22, 0.28, 0.0, true);
+      const sepalGeo = createCuppedPetalGeo(0.62, 1.02, 0.14, 0.16, 0.0, true);
+      const heroPetalMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
         uniforms: { uTime: uniforms.uTime, uDim: { value: 1.0 } },
         vertexShader: `
@@ -2441,31 +3001,31 @@
             float ribs = 0.5 + 0.5 * sin((vUv.x - 0.5) * 44.0 + vUv.y * 4.0);
             float midDx = (vUv.x - 0.5) * 14.0;
             float midrib = exp(-(midDx * midDx)) * (1.0 - vUv.y * 0.4);
-            float tipGlow = smoothstep(0.55, 1.0, vUv.y);
-            vec3 col = mix(vec3(0.09, 0.28, 0.56), vec3(0.46, 0.80, 0.96), vUv.y * 0.85);
+            float tipGlow = smoothstep(0.56, 1.0, vUv.y);
+            vec3 col = mix(vec3(0.11, 0.28, 0.58), vec3(0.56, 0.84, 0.98), vUv.y * 0.85);
+            col += vec3(0.95, 0.68, 0.78) * (1.0 - vUv.y) * 0.26;
             col += vec3(0.32, 0.66, 0.92) * (ribs * 0.12 + midrib * 0.28);
-            col += vec3(0.92, 0.98, 1.0) * (fres * 1.05 + tipGlow * 0.36);
-            col += vec3(1.0, 0.62, 0.36) * exp(-vUv.y * 4.8) * 0.48;
-            float alpha = clamp((0.36 + fres * 0.58 + tipGlow * 0.22) * uDim, 0.0, 0.94);
+            col += vec3(0.94, 0.98, 1.0) * (fres * 1.05 + tipGlow * 0.36);
+            col += vec3(1.0, 0.64, 0.42) * exp(-vUv.y * 4.8) * 0.52;
+            float alpha = clamp((0.38 + fres * 0.56 + tipGlow * 0.22) * uDim, 0.0, 0.94);
             gl_FragColor = vec4(col * (0.86 + 0.22 * uDim), alpha);
           }
         `
       });
-      const reflPetalMat = crystalPetalMat.clone();
-      reflPetalMat.uniforms = { uTime: uniforms.uTime, uDim: { value: 0.36 } };
+      const reflPetalMat = heroPetalMat.clone();
+      reflPetalMat.uniforms = { uTime: uniforms.uTime, uDim: { value: 0.34 } };
 
       const heroPetalPivots = [];
       const reflPetalPivots = [];
-
-      function buildCrystalLotus(isRefl) {
+      function buildHeroLotus(isRefl) {
         const g = new THREE.Group();
-        const mat = isRefl ? reflPetalMat : crystalPetalMat;
+        const mat = isRefl ? reflPetalMat : heroPetalMat;
         const pivots = isRefl ? reflPetalPivots : heroPetalPivots;
         const tiers = [
-          { n: 6, rad: 0.12, sc: 0.68, closed: 0.16, open: 0.42, geo: icePetalGeo },
-          { n: 9, rad: 0.21, sc: 0.92, closed: 0.30, open: 0.88, geo: icePetalGeo },
-          { n: 12, rad: 0.30, sc: 1.12, closed: 0.44, open: 1.28, geo: icePetalGeo },
-          { n: 8, rad: 0.34, sc: 0.95, closed: 0.72, open: 1.50, geo: sepalGeo }
+          { n: 6, rad: 0.12, sc: 0.66, closed: 0.15, open: 0.40, geo: heroPetalGeo },
+          { n: 9, rad: 0.21, sc: 0.92, closed: 0.28, open: 0.86, geo: heroPetalGeo },
+          { n: 12, rad: 0.30, sc: 1.12, closed: 0.42, open: 1.28, geo: heroPetalGeo },
+          { n: 8, rad: 0.34, sc: 0.94, closed: 0.72, open: 1.50, geo: sepalGeo }
         ];
         tiers.forEach((tr, ti) => {
           for (let i = 0; i < tr.n; i++) {
@@ -2478,134 +3038,233 @@
             p.add(m);
             h.add(p);
             g.add(h);
-            pivots.push({ p, closed: tr.closed, open: tr.open, tier: ti, phase: i * 0.45 + ti });
+            pivots.push({ p, closed: tr.closed, open: tr.open, tier: ti, phase: i * 0.48 + ti });
           }
         });
-
         if (!isRefl) {
-          const filMat = new THREE.MeshBasicMaterial({ color: 0xffc88e });
+          const filMat = new THREE.MeshBasicMaterial({ color: 0xffd092 });
           for (let i = 0; i < 14; i++) {
             const a = (i / 14) * Math.PI * 2;
             const r = 0.08 + (i % 2) * 0.06;
-            const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.42, 4), filMat);
-            fil.position.set(Math.cos(a) * r, 0.24, Math.sin(a) * r);
+            const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, 0.40, 4), filMat);
+            fil.position.set(Math.cos(a) * r, 0.22, Math.sin(a) * r);
             fil.rotation.z = -Math.cos(a) * 0.22;
             fil.rotation.x = Math.sin(a) * 0.22;
             g.add(fil);
-            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff2cc }));
-            tip.position.set(Math.cos(a) * (r + 0.05), 0.45, Math.sin(a) * (r + 0.05));
+            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), new THREE.MeshBasicMaterial({ color: 0xfff5d4 }));
+            tip.position.set(Math.cos(a) * (r + 0.05), 0.43, Math.sin(a) * (r + 0.05));
             g.add(tip);
           }
         }
-
         const coreHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: makeGlowTexture('rgba(255,240,210,0.95)', 'rgba(255,158,92,0.52)'),
-          blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: isRefl ? 0.26 : 0.85
+          map: makeGlowTexture('rgba(255,240,210,0.95)', 'rgba(255,158,92,0.48)'),
+          blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: isRefl ? 0.24 : 0.82
         }));
-        coreHalo.position.y = 0.44;
-        coreHalo.scale.setScalar(isRefl ? 2.0 : 2.75);
+        coreHalo.position.y = 0.42;
+        coreHalo.scale.setScalar(isRefl ? 2.0 : 2.8);
         g.add(coreHalo);
         return g;
       }
-      const heroLotus = buildCrystalLotus(false);
+      const heroLotus = buildHeroLotus(false);
       heroLotus.position.set(0, 0.03, 0);
       scene.add(heroLotus);
-      const heroLotusRefl = buildCrystalLotus(true);
+      const heroLotusRefl = buildHeroLotus(true);
       heroLotusRefl.position.set(0, -0.04, 0);
       heroLotusRefl.scale.y = -1;
       scene.add(heroLotusRefl);
 
-      /* 6. ALL Distant 3D Ice Lotuses Blooming Almost Synced + Breeze Ruffle! */
-      const instPetal = createCuppedPetalGeo(0.55, 1.08, 0.16, 0.20, 0.0, true);
+      /* 7. 4 DISTINCT AESTHETIC FLOWER SPECIES — Staggered Natural Bloom + Living Breeze! */
+      function tagBloom(geo, ang, closed, open, tier) {
+        const cnt = geo.attributes.position.count;
+        const b = new Float32Array(cnt * 4);
+        for (let v = 0; v < cnt; v++) {
+          b[v * 4 + 0] = ang;
+          b[v * 4 + 1] = closed;
+          b[v * 4 + 2] = open;
+          b[v * 4 + 3] = tier;
+        }
+        geo.setAttribute('aBloom', new THREE.BufferAttribute(b, 4));
+        return geo;
+      }
+
+      // Species 1: Frost Star Lily / Orchid (6 slender gracefully recurved star petals)
+      const starParts = [];
+      const lilyOuter = createCuppedPetalGeo(0.28, 1.38, 0.08, 0.42, 0.0, true);
+      const lilyInner = createCuppedPetalGeo(0.36, 1.22, 0.14, 0.32, 0.0, true);
+      for (let i = 0; i < 3; i++) {
+        starParts.push(tagBloom(lilyOuter.clone(), (i / 3) * Math.PI * 2, 0.16, 1.24, 0.0));
+        starParts.push(tagBloom(lilyInner.clone(), ((i + 0.5) / 3) * Math.PI * 2, 0.10, 0.88, 0.35));
+      }
+      const starLilyGeo = mergeSimpleGeos(starParts);
+
+      // Species 2: Winter Frost Peony / Rose (20 lush Fibonacci cupped ruffled petals)
+      const peonyParts = [];
+      const rosePetal = createCuppedPetalGeo(0.56, 0.78, 0.22, 0.20, 0.02, false);
+      const goldenAng = 2.39996323;
+      for (let i = 0; i < 20; i++) {
+        const f = i / 19;
+        const g = rosePetal.clone();
+        g.scale(0.58 + f * 0.62, 0.64 + f * 0.52, 0.6 + f * 0.5);
+        peonyParts.push(tagBloom(g, i * goldenAng, 0.14 + f * 0.22, 0.36 + f * 0.96, 0.65 - f * 0.65));
+      }
+      const peonyGeo = mergeSimpleGeos(peonyParts);
+
+      // Species 3: Aurora Crystal Tulip (tall slender swaying goblet bloom on stem)
+      const tulipParts = [];
+      const tStem = new THREE.CylinderGeometry(0.024, 0.036, 0.95, 5);
+      tStem.translate(0, 0.47, 0);
+      tulipParts.push(tagBloom(tStem, 0, 0, 0, -1.0));
+      const tPetal = createCuppedPetalGeo(0.46, 0.98, 0.22, -0.06, 0.0, true);
+      for (let i = 0; i < 6; i++) {
+        const g = tPetal.clone();
+        g.translate(0, 0.88, 0.02);
+        tulipParts.push(tagBloom(g, (i / 6) * Math.PI * 2 + (i % 2) * 0.08, 0.08, 0.38 + (i % 2) * 0.14, (i % 2) * 0.22));
+      }
+      const tulipGeo = mergeSimpleGeos(tulipParts);
+
+      // Species 4: Compact Ice Lotus (crisp pointed multi-whorl water bloom)
       const lotusParts = [];
+      const lPetal = createCuppedPetalGeo(0.48, 1.02, 0.16, 0.22, 0.0, true);
       [
-        { n: 5, rad: 0.08, sc: 0.65, closed: 0.16, open: 0.48, tier: 0.0 },
-        { n: 8, rad: 0.16, sc: 0.90, closed: 0.34, open: 1.05, tier: 0.45 },
-        { n: 10, rad: 0.22, sc: 1.06, closed: 0.48, open: 1.38, tier: 0.9 }
+        { n: 5, sc: 0.68, closed: 0.14, open: 0.44, tier: 0.6 },
+        { n: 8, sc: 0.94, closed: 0.30, open: 1.00, tier: 0.25 },
+        { n: 10, sc: 1.08, closed: 0.44, open: 1.38, tier: 0.0 }
       ].forEach((tr) => {
         for (let i = 0; i < tr.n; i++) {
-          const ang = (i / tr.n) * Math.PI * 2 + tr.tier;
-          const pg = instPetal.clone();
-          const cnt = pg.attributes.position.count;
-          const bAttr = new Float32Array(cnt * 4);
-          for (let v = 0; v < cnt; v++) {
-            bAttr[v * 4 + 0] = ang;
-            bAttr[v * 4 + 1] = tr.closed;
-            bAttr[v * 4 + 2] = tr.open;
-            bAttr[v * 4 + 3] = tr.tier;
-          }
-          pg.scale(tr.sc, tr.sc, tr.sc);
-          pg.setAttribute('aBloom', new THREE.BufferAttribute(bAttr, 4));
-          lotusParts.push(pg);
+          const g = lPetal.clone();
+          g.scale(tr.sc, tr.sc, tr.sc);
+          lotusParts.push(tagBloom(g, (i / tr.n) * Math.PI * 2 + tr.tier, tr.closed, tr.open, tr.tier));
         }
       });
-      const distLotusGeo = mergeSimpleGeos(lotusParts);
-      const distCount = IS_MOBILE ? 80 : 160;
-      const dPos = new Float32Array(distCount * 4);
-      const rngL = createRng(6161);
-      for (let i = 0; i < distCount; i++) {
-        const z = -4.2 - Math.pow(rngL(), 0.72) * 34.0;
-        const spreadX = 12 + (-z) * 0.85;
-        let x = (rngL() - 0.5) * spreadX * 2;
-        if (Math.hypot(x, z) < 4.2) x += x >= 0 ? 4.8 : -4.8;
-        dPos[i * 4 + 0] = x;
-        dPos[i * 4 + 1] = Math.min(1.0, Math.hypot(x, z) / 38.0) * 0.65 + (rngL() - 0.5) * 0.35;
-        dPos[i * 4 + 2] = z;
-        dPos[i * 4 + 3] = 0.55 + rngL() * 0.75;
+      const iceLotusGeo = mergeSimpleGeos(lotusParts);
+
+      function makeSpeciesMat(baseHex, tipHex, coreHex) {
+        return new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          uniforms: {
+            uTime: uniforms.uTime,
+            uLocalTime: uniforms.uLocalTime,
+            uBase: { value: new THREE.Color(baseHex) },
+            uTip: { value: new THREE.Color(tipHex) },
+            uCore: { value: new THREE.Color(coreHex) }
+          },
+          vertexShader: `
+            attribute vec4 aBloom;
+            attribute vec4 aInst; // x, bloomStartSec, z, scale
+            uniform float uTime;
+            uniform float uLocalTime;
+            varying vec2 vUv;
+            varying float vDist;
+            varying float vStem;
+            varying float vOpen;
+            void main() {
+              vUv = uv;
+              vStem = aBloom.w < -0.5 ? 1.0 : 0.0;
+              // Staggered organic opening per flower (outer sepals relax FIRST!)
+              float myStart = aInst.y + max(0.0, aBloom.w) * 1.6;
+              float progress = clamp((uLocalTime - myStart) / 4.2, 0.0, 1.0);
+              // Gentle natural overshoot settle curve
+              float ease = progress * progress * (3.0 - 2.0 * progress) + sin(progress * 3.14159) * 0.08 * progress;
+              vOpen = clamp(ease, 0.0, 1.0);
+
+              vec3 p = position;
+              vec3 posRot;
+              if (vStem > 0.5) {
+                posRot = p;
+              } else {
+                float flutter = sin(uTime * 2.1 + aInst.x * 0.8 + aBloom.x * 2.0) * (0.032 + 0.048 * vOpen);
+                float openAng = mix(aBloom.y, aBloom.z, clamp(ease, 0.0, 1.08)) + flutter;
+                float cO = cos(openAng), sO = sin(openAng);
+                // Tulip petals pivot from top of stem (y=0.88), others near lake surface
+                float pivotY = position.y > 0.84 ? 0.88 : 0.04;
+                vec3 loc = vec3(p.x, p.y - pivotY, p.z);
+                vec3 tilted = vec3(loc.x, loc.y * cO - loc.z * sO + pivotY, loc.y * sO + loc.z * cO + 0.11);
+                float cy = cos(aBloom.x), sy = sin(aBloom.x);
+                posRot = vec3(tilted.x * cy - tilted.z * sy, tilted.y, tilted.x * sy + tilted.z * cy);
+              }
+
+              // Travelling sweeping breeze wave ruffling across the lake
+              float gust = sin(uTime * 0.92 + aInst.x * 0.18 + aInst.z * 0.14);
+              posRot.x += gust * 0.12 * max(0.0, posRot.y);
+              posRot.z += cos(uTime * 0.78 + aInst.x * 0.15) * 0.06 * max(0.0, posRot.y);
+
+              vec3 wp = posRot * aInst.w + vec3(aInst.x, 0.035, aInst.z);
+              vDist = length(vec2(aInst.x, aInst.z));
+              gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uBase;
+            uniform vec3 uTip;
+            uniform vec3 uCore;
+            varying vec2 vUv;
+            varying float vDist;
+            varying float vStem;
+            varying float vOpen;
+            void main() {
+              if (vStem > 0.5) {
+                gl_FragColor = vec4(0.10, 0.34, 0.32, 0.82);
+                return;
+              }
+              float ribs = 0.5 + 0.5 * sin((vUv.x - 0.5) * 26.0);
+              float tip = smoothstep(0.45, 1.0, vUv.y);
+              vec3 col = mix(uBase, uTip, tip * 0.82 + 0.12) + vec3(0.08, 0.12, 0.18) * ribs;
+              // Warm heart intensifies gracefully as each flower opens
+              col += uCore * exp(-vUv.y * 4.4) * (0.25 + 0.55 * vOpen);
+              float fade = 1.0 - smoothstep(26.0, 58.0, vDist) * 0.65;
+              gl_FragColor = vec4(col, (0.58 + tip * 0.30) * fade);
+            }
+          `
+        });
       }
-      distLotusGeo.setAttribute('aInst', new THREE.InstancedBufferAttribute(dPos, 4));
 
-      const distLotusMat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        uniforms: { uTime: uniforms.uTime, uBloom: uniforms.uBloom },
-        vertexShader: `
-          attribute vec4 aBloom;
-          attribute vec4 aInst;
-          uniform float uTime;
-          uniform float uBloom;
-          varying vec2 vUv;
-          varying float vDist;
-          void main() {
-            vUv = uv;
-            float delay = aInst.y * 0.24 + aBloom.w * 0.14;
-            float k = smoothstep(delay, min(1.0, delay + 0.68), uBloom);
-            float ruffle = sin(uTime * 1.9 + aInst.x * 0.7 + aBloom.x * 2.0) * (0.04 + 0.05 * k);
-            float openAng = mix(aBloom.y, aBloom.z, k) + ruffle;
+      const speciesDefs = [
+        { geo: starLilyGeo, mat: makeSpeciesMat('#3a3c8c', '#c6f6ff', '#ffd6a8'), count: IS_MOBILE ? 24 : 46, poolHex: 'rgba(138, 198, 255, 0.34)' },
+        { geo: peonyGeo,    mat: makeSpeciesMat('#8c2856', '#ffd2ea', '#ffe29c'), count: IS_MOBILE ? 22 : 42, poolHex: 'rgba(255, 132, 192, 0.32)' },
+        { geo: tulipGeo,    mat: makeSpeciesMat('#126c78', '#b8fff0', '#ffdc9e'), count: IS_MOBILE ? 22 : 40, poolHex: 'rgba(92, 240, 212, 0.30)' },
+        { geo: iceLotusGeo, mat: makeSpeciesMat('#1b589e', '#dff6ff', '#ffc48a'), count: IS_MOBILE ? 20 : 38, poolHex: 'rgba(128, 206, 255, 0.32)' }
+      ];
 
-            float cO = cos(openAng), sO = sin(openAng);
-            vec3 p = position;
-            vec3 tilted = vec3(p.x, p.y * cO - p.z * sO, p.y * sO + p.z * cO + 0.14);
+      const rngL = createRng(6161);
+      const poolTexCache = {};
+      speciesDefs.forEach((sp, si) => {
+        const instData = new Float32Array(sp.count * 4);
+        const poolTex = poolTexCache[si] || makeGlowTexture(sp.poolHex, 'rgba(30, 80, 140, 0.08)');
+        poolTexCache[si] = poolTex;
+        const poolMat = new THREE.MeshBasicMaterial({
+          map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+        });
 
-            float cy = cos(aBloom.x), sy = sin(aBloom.x);
-            vec3 rotated = vec3(tilted.x * cy - tilted.z * sy, tilted.y, tilted.x * sy + tilted.z * cy);
-            float breeze = sin(uTime * 1.35 + aInst.x * 0.4 + aInst.z * 0.3) * 0.09 * uv.y;
-            rotated.x += breeze;
+        for (let i = 0; i < sp.count; i++) {
+          const z = -3.8 - Math.pow(rngL(), 0.72) * 38.0;
+          const spreadX = 11.5 + (-z) * 0.85;
+          let x = (rngL() - 0.5) * spreadX * 2;
+          if (Math.hypot(x, z) < 3.9) x += x >= 0 ? 4.4 : -4.4;
 
-            vec3 wp = rotated * aInst.w + vec3(aInst.x, 0.04, aInst.z);
-            vDist = length(vec2(aInst.x, aInst.z));
-            gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
-          }
-        `,
-        fragmentShader: `
-          varying vec2 vUv;
-          varying float vDist;
-          void main() {
-            float tip = smoothstep(0.55, 1.0, vUv.y);
-            vec3 col = mix(vec3(0.14, 0.42, 0.78), vec3(0.84, 0.96, 1.0), tip * 0.8 + 0.2);
-            col += vec3(1.0, 0.65, 0.38) * exp(-vUv.y * 4.6) * 0.55;
-            float fade = 1.0 - smoothstep(18.0, 48.0, vDist) * 0.62;
-            gl_FragColor = vec4(col, (0.55 + tip * 0.35) * fade);
-          }
-        `
+          // Distinct natural staggered opening times (0.2s .. 11.5s)!
+          const bloomStart = 0.25 + rngL() * 10.6;
+          const sc = 0.56 + rngL() * 0.76;
+          instData[i * 4 + 0] = x;
+          instData[i * 4 + 1] = bloomStart;
+          instData[i * 4 + 2] = z;
+          instData[i * 4 + 3] = sc;
+
+          // Subtle colored ice-light reflection pool right under each flower
+          const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6 * sc, 3.2 * sc), poolMat);
+          pool.rotation.x = -Math.PI / 2;
+          pool.position.set(x, 0.015, z);
+          scene.add(pool);
+        }
+
+        sp.geo.setAttribute('aInst', new THREE.InstancedBufferAttribute(instData, 4));
+        const mesh = new THREE.InstancedMesh(sp.geo, sp.mat, sp.count);
+        mesh.frustumCulled = false;
+        for (let i = 0; i < sp.count; i++) mesh.setMatrixAt(i, ident);
+        mesh.instanceMatrix.needsUpdate = true;
+        scene.add(mesh);
       });
-      const distLotuses = new THREE.InstancedMesh(distLotusGeo, distLotusMat, distCount);
-      distLotuses.frustumCulled = false;
-      const ident = new THREE.Matrix4();
-      for (let i = 0; i < distCount; i++) distLotuses.setMatrixAt(i, ident);
-      distLotuses.instanceMatrix.needsUpdate = true;
-      scene.add(distLotuses);
 
-      /* 7. Rising Dendritic Snowflakes */
+      /* 8. Rising Dendritic Snowflakes */
       const snowTex = makeSnowflakeTexture();
       const snowCount = IS_MOBILE ? 220 : 380;
       const sGeo = new THREE.BufferGeometry();
@@ -2616,7 +3275,7 @@
         const isHeroFlake = i < snowCount * 0.35;
         sPos[i * 3 + 0] = isHeroFlake ? (rngSn() - 0.5) * 4.8 : (rngSn() - 0.5) * 38.0;
         sPos[i * 3 + 1] = rngSn() * 14.0;
-        sPos[i * 3 + 2] = isHeroFlake ? (rngSn() - 0.5) * 4.0 : -32.0 + rngSn() * 40.0;
+        sPos[i * 3 + 2] = isHeroFlake ? (rngSn() - 0.5) * 4.0 : -34.0 + rngSn() * 42.0;
         sSeed[i * 4 + 0] = rngSn();
         sSeed[i * 4 + 1] = 0.4 + rngSn() * 1.1;
         sSeed[i * 4 + 2] = 0.6 + rngSn() * 1.6;
@@ -2657,39 +3316,40 @@
 
       function update(t, dt, visTime) {
         uniforms.uTime.value = visTime;
-        const bloom = smoothstep(0.4, 5.2, t);
-        uniforms.uBloom.value = bloom;
+        uniforms.uLocalTime.value = t;
+        const heroBloom = smoothstep(0.35, 5.4, t);
         const lift = smoothstep(11.5, 17.5, t);
         uniforms.uLift.value = lift;
         risePos += dt * lerp(0.42, 1.45, lift);
         uniforms.uRise.value = risePos;
 
+        const breezeGust = Math.sin(visTime * 0.92) * 0.055;
         heroPetalPivots.forEach((hp) => {
-          const tp = smoothstep(hp.tier * 0.14, 1.0, bloom);
-          hp.p.rotation.x = lerp(hp.closed, hp.open, tp) + Math.sin(visTime * 1.8 + hp.phase) * 0.036;
+          const tp = smoothstep(hp.tier * 0.14, 1.0, heroBloom);
+          hp.p.rotation.x = lerp(hp.closed, hp.open, tp) + Math.sin(visTime * 1.8 + hp.phase) * 0.032 + breezeGust;
         });
         reflPetalPivots.forEach((hp) => {
-          const tp = smoothstep(hp.tier * 0.14, 1.0, bloom);
-          hp.p.rotation.x = lerp(hp.closed, hp.open, tp) + Math.sin(visTime * 1.8 + hp.phase) * 0.036;
+          const tp = smoothstep(hp.tier * 0.14, 1.0, heroBloom);
+          hp.p.rotation.x = lerp(hp.closed, hp.open, tp) + Math.sin(visTime * 1.8 + hp.phase) * 0.032 + breezeGust;
         });
 
         smokePuffs.forEach((p) => {
-          const u = (visTime * 0.12 + p.phase) % 1.0;
-          p.sp.position.set(0.75 + u * 2.2 + Math.sin(visTime * 0.8 + p.phase * 6.0) * 0.3, 3.6 + u * 5.2, -0.4);
-          const sc = 0.8 + u * 3.8;
+          const u = (visTime * 0.11 + p.phase) % 1.0;
+          p.sp.position.set(0.82 + u * 2.4 + Math.sin(visTime * 0.8 + p.phase * 6.0) * 0.35, 3.8 + u * 5.6, -0.45);
+          const sc = 0.9 + u * 4.2;
           p.sp.scale.set(sc, sc, 1);
           p.sp.material.opacity = Math.sin(u * Math.PI) * 0.24;
         });
 
-        const pullBack = smoothstep(3.2, 9.6, t);
+        const pullBack = smoothstep(2.6, 9.8, t);
         const isNarrow = W / H < 0.78;
-        const dist = lerp(isNarrow ? 6.0 : 4.7, isNarrow ? 9.6 : 8.4, pullBack);
-        const camY = lerp(2.05, isNarrow ? 2.45 : 2.30, pullBack) - state.lookY * 0.45;
-        const lookY = lerp(0.5, isNarrow ? 1.85 : 1.75, pullBack);
-        const ang = state.lookX * 0.34 + Math.sin(t * 0.14) * 0.13;
+        const dist = lerp(isNarrow ? 6.2 : 4.9, isNarrow ? 10.6 : 9.2, pullBack);
+        const camY = lerp(2.05, isNarrow ? 2.65 : 2.45, pullBack) - state.lookY * 0.48;
+        const lookY = lerp(0.55, isNarrow ? 2.1 : 1.95, pullBack);
+        const ang = state.lookX * 0.34 + Math.sin(t * 0.14) * 0.14;
 
         camera.position.set(Math.sin(ang) * dist, camY, Math.cos(ang) * dist);
-        camera.lookAt(-0.4, lookY, -35.0);
+        camera.lookAt(-0.4, lookY, -38.0);
       }
 
       return { scene, camera, uniforms, update };
